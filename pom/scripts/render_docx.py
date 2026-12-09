@@ -111,6 +111,35 @@ def copy_region(dst, src, start_pat, end_pat):
     return copied
 
 
+def _ensure_toc_field(doc, levels="1-3"):
+    """锚点拼接后，若正文里没有 TOC 域，就在「目录」标题后补一个。"""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    xml = doc.element.xml
+    if "TOC \\o" in xml or "TOC \\" in xml:
+        return False
+    idx = None
+    for i, p in enumerate(doc.paragraphs):
+        if TOC_TITLE.match(p.text.strip()):
+            idx = i
+            break
+    if idx is None:
+        return False
+    anchor_p = doc.paragraphs[idx]
+    new_p = OxmlElement("w:p")
+    anchor_p._element.addnext(new_p)
+    from docx.text.paragraph import Paragraph
+    holder = Paragraph(new_p, anchor_p._parent)
+    run = holder.add_run()
+    r1 = OxmlElement("w:fldChar"); r1.set(qn("w:fldCharType"), "begin")
+    it = OxmlElement("w:instrText"); it.set(qn("xml:space"), "preserve"); it.text = f' TOC \\o "{levels}" \\h \\z \\u '
+    r2 = OxmlElement("w:fldChar"); r2.set(qn("w:fldCharType"), "separate")
+    t = OxmlElement("w:t"); t.text = "（右键 → 更新域 生成目录）"
+    r3 = OxmlElement("w:fldChar"); r3.set(qn("w:fldCharType"), "end")
+    run._r.append(r1); run._r.append(it); run._r.append(r2); run._r.append(t); run._r.append(r3)
+    return True
+
+
 def add_toc(doc, levels="1-3"):
     """插入 Word 复合域目录（fldChar begin/instrText/separate/end），Word 打开后可一键更新。"""
     from docx.oxml import OxmlElement
@@ -332,6 +361,25 @@ def _find_anchor(doc, pattern, after=-1):
             if re.search(pattern, par.text.strip()):
                 return i, el
     return None, None
+
+
+def _repair_after_word(path):
+    """Word 存盘会把 Normal 的中文字体改写掉，这里补回来（只动样式，不动内容）。"""
+    from docx import Document as _Doc
+    d = _Doc(str(path))
+    try:
+        st = d.styles["Normal"]
+        _force_font(st, "Times New Roman", "宋体")
+        for name, font in (("Heading 1", "黑体"), ("Heading 2", "黑体"), ("Heading 3", "黑体")):
+            try:
+                _force_font(d.styles[name], "Times New Roman", font)
+            except KeyError:
+                pass
+        d.save(str(path))
+        return True
+    except Exception as e:  # noqa: BLE001
+        print(f"[WARN] Word 存盘后样式修复失败：{e}")
+        return False
 
 
 def _splice_zones(target, scratch):
@@ -806,6 +854,8 @@ def main(argv=None):
                 doc = tgt
                 sec = doc.sections[0]
                 anchored = True
+                if need_toc:
+                    _ensure_toc_field(doc)
                 print(f"[anchored] 保留模板前置件，拼接 {n} 个正文元素")
         except Exception as e:  # noqa: BLE001
             print(f"[WARN] anchored 拼接失败，退回整篇重建：{e}", file=sys.stderr)
@@ -817,10 +867,14 @@ def main(argv=None):
     doc.save(str(out))
     if a.update_toc:
         script = Path(__file__).with_name("update_toc.ps1")
+        import os as _os
         r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
-                            "-File", str(script), "-Doc", str(out)],
+                            "-File", str(script)],
+                           env={**_os.environ, "TOC_DOC": str(out)},
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         print("[toc] " + ((r.stdout or r.stderr).strip()[-200:] or f"exit {r.returncode}"))
+        if r.returncode == 0:
+            _repair_after_word(out)
     if a.drop_extra and not anchored:
         allowed = set(((t.get("rules") or {}).get("allowed_extra_sections") or []))
         n = drop_extra_sections(str(out), allowed)
