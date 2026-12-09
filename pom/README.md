@@ -27,6 +27,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | 路径 | 内容 |
 |---|---|
 | `spec/pom-v0.1.md` | 规格：一个文件、七个概念、四个不变量（I1–I4 阻断，其余报告） |
+| `docs/replay-protocol.md` | 复现基准协议：spec/draft/judge 三件产物分工、机器查不到什么、两次实测 |
 | `docs/migrate-guide.md` | 旧资产迁移五步 + 已知坑 |
 | `scripts/pom.py` | `migrate` / `schema` / `view` / `receipt` |
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
@@ -73,6 +74,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 - 正文断言是否被引文支持；
 - 真实图与真实仿真的资产质量（缺资产时只在合成用例上验证过）；
 - 投稿合规（highlights 字数、CRediT、AI 声明、双盲脱敏、预警名单）——计划在后续阶段补。
+
 
 
 
