@@ -330,6 +330,31 @@ def t_pipeline_strict_claims(tmp):
     assert p.returncode == 1, p.stdout + p.stderr
 
 
+def t_compliance(tmp):
+    good = tmp / "good.yaml"
+    good.write_text(
+        "highlights:\n- 三通道以最慢为准切换\n- 参数区间由设计决策而非实测给出\n- 五组参数有出处\n"
+        "credit:\n  a: 构思\nai_disclosure: 本文使用 AI 辅助润色\ndata_availability: 数据可向作者索取\n",
+        encoding="utf-8")
+    p = run(SCRIPTS / "compliance.py", good, "--strict")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "0 block" in p.stdout
+    bad = tmp / "bad.yaml"
+    bad.write_text(
+        "highlights:\n" + "".join(f"- {'长' * 90}{i}\n" for i in range(6)),
+        encoding="utf-8")
+    p = run(SCRIPTS / "compliance.py", bad, "--strict")
+    assert p.returncode == 1, p.stdout
+    assert "K1" in p.stdout
+    draft = tmp / "d.md"
+    draft.write_text("[分析设计说明] 作者：张三 单位：东南大学\n", encoding="utf-8")
+    paper = tmp / "p.yaml"
+    paper.write_text("authors: [张三]\naffiliations: [东南大学]\n", encoding="utf-8")
+    p = run(SCRIPTS / "compliance.py", draft, "--paper", paper, "--blind", "--strict")
+    assert p.returncode == 1, p.stdout
+    assert "K4" in p.stdout
+
+
 def t_repro_init(tmp):
     d = tmp / "proj"
     d.mkdir()
@@ -350,7 +375,7 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init,
+        t_repro_init, t_compliance,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

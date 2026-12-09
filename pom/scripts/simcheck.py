@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """simcheck.py — 仿真/建模的可复现性检查（W5，只报不拦）。
 
 paper.yaml 的 simulation[] 每项要求：
@@ -8,6 +8,7 @@ paper.yaml 的 simulation[] 每项要求：
 退出码: 0 正常，2 输入错误。
 """
 import argparse
+import re
 import json
 import sys
 from pathlib import Path
@@ -66,6 +67,14 @@ def check(doc):
             reports.append(("report", "S3", sid, f"{vendor} 模板建议补充: {'、'.join(fields)}"))
         if (s.get("convergence") or {}).get("achieved") is False:
             reports.append(("report", "S2", sid, "未收敛却仍在稿中"))
+        # S4 参数来源要可核验：空写/自由文本都只算「疑似」
+        src = str(s.get("params_source") or "")
+        if src and not any(ch.isdigit() for ch in src) and not re.search(r"[\[（(见表图]", src):
+            reports.append(("report", "S4", sid, "params_source 未指向可核验来源（缺数值/表图/文献号）"))
+        # S5 收敛证据：只写"已收敛"不给残差，审稿人会追问
+        achieved = (s.get("convergence") or {}).get("achieved")
+        if isinstance(achieved, str) and not re.search(r"\d", achieved):
+            reports.append(("report", "S5", sid, "收敛证据建议给残差/误差数值，不只给文字"))
     return reports
 
 

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """pipeline.py — 一键跑完整链路：schema → gate → figcheck → simcheck → tone-hint → receipt → 报告。
 
 用法:
@@ -68,6 +68,8 @@ def main():
         ("figcheck", fig_args, True),
         ("simcheck", [HERE / "simcheck.py", pom], False),
     ]
+    if draft:
+        steps.append(("compliance", [HERE / "compliance.py", str(draft), "--paper", str(pom)], False))
     if draft:
         steps.append(("tone-hint", [HERE / "tone-hint.py", str(draft)], False))
         if a.report:

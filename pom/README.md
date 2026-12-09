@@ -1,4 +1,4 @@
-﻿# pom — 论文对象模型（POM 0.1）
+# pom — 论文对象模型（POM 0.1）
 
 把一篇论文的「主张 / 贡献 / 数字 / 图 / 仿真 / 引用」收敛到一个 `paper.yaml`，用三条命令守住一致性：
 
@@ -33,7 +33,8 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/doctor.py` | 稿件目录体检 |
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
 | `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
-| `scripts/simcheck.py` | 仿真六项检查 |
+| `scripts/simcheck.py` | 仿真六项检查（S4 参数来源可核验、S5 收敛给残差） |
+| `scripts/compliance.py` | 投稿合规（highlights 3–5 条且 ≤85 字符、CRediT、AI 声明、双盲、数据可用性）；默认只报，`--strict` 违规退出 1 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
 | `scripts/voice-anchor.py` | 从论文正文提取声音基线 `voice.yaml`（句长分布/标点/用词密度） |
@@ -67,3 +68,4 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 - 正文断言是否被引文支持；
 - 真实图与真实仿真的资产质量（缺资产时只在合成用例上验证过）；
 - 投稿合规（highlights 字数、CRediT、AI 声明、双盲脱敏、预警名单）——计划在后续阶段补。
+

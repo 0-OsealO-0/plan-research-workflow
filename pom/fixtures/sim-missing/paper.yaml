@@ -1,4 +1,4 @@
-version: 0.1
+﻿version: 0.1
 paper:
   id: fixture-sim-missing
   title: 仿真缺一个必填项
@@ -10,5 +10,5 @@ simulation:
     model: {file: model.inp}
     mesh: {independence: true}
     convergence: {criterion: 1e-6, achieved: true}
-    params_source: 手册
+    params_source: 手册第 3 章表 2
     repro: {script: run.sh}
