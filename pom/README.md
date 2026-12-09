@@ -45,6 +45,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/ledger2yaml.py` | 账本→claims 片段；引文从「支撑类型」「证据位置」两格合并提取 |
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
 | `scripts/replay.py` | 要点复现基准：只拿 spec.yaml 重写，再和原文比主张覆盖/**条件覆盖**/数字/章节，并用 Jaccard 与最长公共子串卡「照抄」 |
+| `scripts/replay_judge.py` | 主张-章节映射 + 生成空白评审清单（`--spec`、`--draft`、`--out`） |
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
