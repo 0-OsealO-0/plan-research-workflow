@@ -374,7 +374,9 @@ def _strip_comments(path):
             if item.filename in drop:
                 continue
             data = zin.read(item.filename)
-            if item.filename.startswith("word/") or item.filename == "[Content_Types].xml":
+            _is_xml = item.filename == "[Content_Types].xml" or (
+                item.filename.startswith("word/") and item.filename.lower().endswith(".xml"))
+            if _is_xml:
                 text = data.decode("utf-8", "ignore")
                 for tag in ("commentRangeStart", "commentRangeEnd", "commentReference"):
                     text = re.sub(r"<w:" + tag + r"[^>]*/>", "", text)
@@ -404,6 +406,22 @@ def _repair_after_word(path):
         return False
 
 
+def _remap_rels(el, src_part, dst_part):
+    """把从 scratch 复制过来的元素上的 r:id/r:embed 关系改绑到 target 的 part，否则图片丢。"""
+    from docx.oxml.ns import qn as _qn
+    for node in el.iter():
+        for attr in (_qn("r:embed"), _qn("r:link"), _qn("r:id")):
+            rid = node.get(attr)
+            if not rid or rid not in src_part.rels:
+                continue
+            rel = src_part.rels[rid]
+            if rel.is_external:
+                new = dst_part.relate_to(rel.target_ref, rel.reltype, is_external=True)
+            else:
+                new = dst_part.relate_to(rel.target_part, rel.reltype)
+            node.set(attr, new)
+
+
 def _splice_zones(target, scratch):
     """把 scratch 里 摘要/ABSTRACT/目录/正文/参考文献 五个区段的元素搬进 target 的同名区段。"""
     import copy as _copy
@@ -431,7 +449,9 @@ def _splice_zones(target, scratch):
         if sa is None or sb is None:
             continue
         for el in list(scratch.element.body)[sa + 1:sb]:
-            eb.addprevious(_copy.deepcopy(el))
+            new = _copy.deepcopy(el)
+            _remap_rels(new, scratch.part, target.part)
+            eb.addprevious(new)
             moved += 1
     return moved
 
@@ -494,6 +514,49 @@ def _fill_cover(doc, title, spec, meta):
             rr = c.paragraphs[0].add_run(val)
             set_run_font(rr, "Times New Roman", "宋体", 12.0, None)
             break
+
+
+def _fix_pagination(doc):
+    """分页整洁：标题不落页底、图与图注同页、表格行不跨页、表头跨页重复。"""
+    import re as _re
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    def _flag(pPr, tag):
+        if pPr.find(qn(tag)) is not None:
+            return
+        el = OxmlElement(tag)
+        anchor = pPr.find(qn("w:pStyle"))
+        pos = list(pPr).index(anchor) + 1 if anchor is not None else 0
+        pPr.insert(pos, el)
+
+    for p in doc.paragraphs:
+        name = (p.style.name or "").lower()
+        pPr = p._p.get_or_add_pPr()
+        if name.startswith("heading"):
+            _flag(pPr, "w:keepNext")
+            _flag(pPr, "w:keepLines")
+        if p._p.findall(".//" + qn("w:drawing")):
+            _flag(pPr, "w:keepNext")          # 图与图注同页
+        if _re.match(r"^\s*(图|表)\s*\d+-\d+", p.text or ""):
+            _flag(pPr, "w:keepLines")
+
+    for tbl in doc.tables:
+        for i, row in enumerate(tbl.rows):
+            trPr = row._tr.get_or_add_trPr()
+            cant = OxmlElement("w:cantSplit")
+            tbl_h = OxmlElement("w:tblHeader")
+            if trPr.find(qn("w:cantSplit")) is None:
+                trPr.insert(0, cant)
+            if i == 0 and trPr.find(qn("w:tblHeader")) is None:
+                trPr.insert(1, tbl_h)
+
+    try:
+        norm = doc.styles["Normal"].element.get_or_add_pPr()
+        if norm.find(qn("w:widowControl")) is None:
+            norm.insert(0, OxmlElement("w:widowControl"))
+    except KeyError:
+        pass
 
 
 def main(argv=None):
@@ -885,6 +948,7 @@ def main(argv=None):
 
     if not anchored:
         add_page_number_footer(sec)
+    _fix_pagination(doc)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
