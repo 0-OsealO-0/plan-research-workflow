@@ -983,8 +983,27 @@ def main(argv=None):
             cw = int(sec.page_width - sec.left_margin - sec.right_margin)
             pf.tab_stops.add_tab_stop(cw // 2, WD_TAB_ALIGNMENT.CENTER)
             pf.tab_stops.add_tab_stop(cw, WD_TAB_ALIGNMENT.RIGHT)
-            r1 = par.add_run("\t" + meq.group(2))
-            set_run_font(r1, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            _expr = meq.group(2)
+            _omml = None
+            if "\\" in _expr:
+                try:
+                    import sys as _sys
+                    from omml import to_omml
+                    from docx.oxml import parse_xml as _px
+                    from docx.oxml.ns import nsdecls as _nd
+                    _inner, _bad = to_omml(_expr)
+                    if _bad:
+                        print(f"[math] 未支持命令 {sorted(_bad)}：该公式按纯文本保留（不猜）", file=_sys.stderr)
+                    else:
+                        _omml = _px('<m:oMath %s>%s</m:oMath>' % (_nd("m"), _inner))
+                except Exception as _e:  # noqa: BLE001
+                    print(f"[math] 公式转换失败，按纯文本保留：{_e}", file=_sys.stderr)
+            if _omml is not None:
+                par.add_run("\t")
+                par._p.append(_omml)
+            else:
+                r1 = par.add_run("\t" + _expr)
+                set_run_font(r1, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
             r2 = par.add_run("\t（" + num + "）")
             set_run_font(r2, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
             lines += 1

@@ -47,6 +47,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
 | `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
 | `scripts/figkit.py` | 推荐作图路径：套统一样式跑画图脚本，自动写 `<图>.provenance.json`（脚本/样式/数据 sha256）；缺 matplotlib 时提示装或改走手工/AI 图 |
+| `scripts/omml.py` | 内置 LaTeX 子集 → OMML（无 pandoc 依赖）：分数、上下标、根号、求和/积分、希腊字母与常用算子；不支持的命令原样保留并报警 |
 | `scripts/simcheck.py` | 仿真六项检查（S4 参数来源可核验、S5 收敛给残差） |
 | `scripts/compliance.py` | 投稿合规：默认查 highlights/CRediT/AI 声明/双盲/数据可用性且只报；`--template <模板目录>` 改按模板 `submission` 段定严重级（required→block）并加查摘要字数、关键词个数；`--strict` 有 block 时退出 1 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
@@ -98,7 +99,8 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 
 - 独立公式写成一行 `$$ 表达式 $$`：渲染时按所在章自动编号为「章-序」（如 `（5-1）`），公式居中、编号右对齐。
 - 要被正文引用的公式加标签：`$$[loss] L = Σx + b $$`，正文写 `@eq:loss`，渲染成 `（5-1）`；标签可任意英文/数字/下划线。
-- 公式按纯文本写入（不转 Word 公式对象）：请用 Unicode 字符（Σ、√、×、≈）书写；LaTeX 转公式对象需要 pandoc 等额外工具，当前不支持，脚本会原样保留内容而不是猜着转。
+- 公式含 `\` 时走内置 LaTeX 子集转 **OMML 公式对象**（Word 里可双击编辑）：支持 `\frac`、`^`/`_`、`\sqrt`、`\sum`/`\int`、希腊字母、`\times` 等常用算子；不支持的命令（如 `\ceil`）**原样保留在公式里并打印「未支持命令」**，不猜。
+- 不含 `\` 的公式仍按 Unicode 纯文本写入（`Σ`、`√`、`×`），保证任何机器都能出稿。
 
 ## 这些检查管不到的事
 
