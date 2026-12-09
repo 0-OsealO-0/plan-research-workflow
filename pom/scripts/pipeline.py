@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--draft", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--no-html", action="store_true")
+    ap.add_argument("--report", action="store_true", help="额外产出 language-report.md（只报不拦）")
     a = ap.parse_args()
 
     pom = Path(a.pom).resolve()
@@ -67,6 +68,8 @@ def main():
     ]
     if draft:
         steps.append(("tone-hint", [HERE / "tone-hint.py", str(draft)], False))
+        if a.report:
+            steps.append(("tone-report", [HERE / "tone-report.py", "--draft", str(draft), "--out", str(out / "language-report.md")], False))
 
     results, blocks = [], 0
     for name, argv, blocking in steps:

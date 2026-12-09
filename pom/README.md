@@ -30,10 +30,11 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/pom.py` | `migrate` / `schema` / `view` / `receipt` |
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
 | `scripts/doctor.py` | 稿件目录体检 |
-| `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`） |
+| `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告） |
 | `scripts/figcheck.py` | 图检查（`--base`） |
 | `scripts/simcheck.py` | 仿真六项检查 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
+| `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
 | `scripts/numbers2results.py` | 正文数字候选抽取（`--out`） |
 | `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template`、`--title`、`--out`、`--force`）；`paper.type=course` 默认拦下，课程论文走 export_docx |
 | `scripts/ledger2yaml.py` | 账本→claims 片段 |
@@ -54,6 +55,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 - `figcheck`/`simcheck`/`--scan-numbers`/`tone-hint` **只报不拦**。
 - 门禁只查「结构完整」，不查「引文是否支持这句话」——那要人读。
 - `tone-hint` 的 CV 在短句多、条目多的稿子上会虚高（实测 2.20 vs 人类 p95 0.80），**不可当作 AI 味判据**。
+- `tone-report` 只给定位与证据（信息密度 + 五类句式 + 声音对照），退出码恒 0；T11 已证段级 AUC ≈ 0.5，别把它的数字当分数。
 
 ## 这些检查管不到的事
 

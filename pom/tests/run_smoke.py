@@ -161,11 +161,50 @@ def t_walkthrough(tmp):
         assert p.returncode == expect, f"{name}: exit {p.returncode} != {expect}\n{p.stdout}{p.stderr}"
 
 
+
+def t_tone_report(d):
+    draft = d / "draft.md"
+    draft.write_text(
+        "# 标题\n\n"
+        "通过引入多源数据融合与自适应门控，系统在复杂工况下保持了较高的稳定性（样本 1 240 组，误差 2.3%）。\n\n"
+        "结论很清楚：不是数据不够，而是清洗口径不一致。\n\n"
+        "重建成本高——标注周期长——复现困难，团队最终放弃。\n\n"
+        "现有研究已经说明问题，但并没有说明为什么。\n",
+        encoding="utf-8")
+    p = run(SCRIPTS / "tone-report.py", "--draft", draft)
+    assert p.returncode == 0, p.stderr
+    out = p.stdout
+    assert "句式定位" in out and "段首零主语" in out and "翻案腔" in out, out
+    assert "每千字" in out, out
+    assert "不给分数" in out or "不用于判定" in out, out
+
+
+def t_tone_report_voice(d):
+    voice = d / "voice"
+    voice.mkdir()
+    (voice / "old.md").write_text("实验采用三组对照。每组重复五次。结果相差约百分之三。", encoding="utf-8")
+    draft = d / "draft.md"
+    draft.write_text("本文提出一种方法。方法分为两个阶段。第一阶段是采集。", encoding="utf-8")
+    p = run(SCRIPTS / "tone-report.py", "--draft", draft, "--voice", voice)
+    assert p.returncode == 0, p.stderr
+    assert "作者旧稿" in p.stdout, p.stdout
+
+
+
+def t_pipeline_report(d):
+    good = SCRIPTS.parent / "fixtures" / "good"
+    out = d / "out"
+    r = run(SCRIPTS / "pipeline.py", good / "paper.yaml", "--draft", good / "draft.md", "--out", out,
+            "--no-html", "--report")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (out / "language-report.md").exists(), "缺 language-report.md"
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_doc_check,
-        t_doc_check_negative, t_help_data, t_walkthrough,
+        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
