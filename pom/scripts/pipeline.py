@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """pipeline.py — 一键跑完整链路：schema → gate → figcheck → simcheck → tone-hint → receipt → 报告。
 
 用法:
@@ -43,6 +43,7 @@ def main():
     ap.add_argument("--out", default="")
     ap.add_argument("--no-html", action="store_true")
     ap.add_argument("--report", action="store_true", help="额外产出 language-report.md（只报不拦）")
+    ap.add_argument("--strict-claims", action="store_true", help="图未绑定主张算 block（默认只 report）")
     a = ap.parse_args()
 
     pom = Path(a.pom).resolve()
@@ -55,6 +56,7 @@ def main():
     if draft is None:
         print("W: 没找到草稿，跳过 I2/I4 与 tone-hint", file=sys.stderr)
 
+    fig_args = [HERE / "figcheck.py", pom, "--base", str(pom.parent)] + (["--strict-claims"] if a.strict_claims else [])
     steps = [("schema", [HERE / "pom.py", "schema", pom], True)]
     steps.append(("gate(I1–I4)", [HERE / "gate.py", pom] + (["--draft", str(draft)] if draft else []), True))
     if draft:
@@ -63,7 +65,7 @@ def main():
         steps.append(("numbers2results", [HERE / "numbers2results.py", str(draft),
                                           "--out", str(out / "results-candidates.md")], False))
     steps += [
-        ("figcheck", [HERE / "figcheck.py", pom, "--base", str(pom.parent)], True),
+        ("figcheck", fig_args, True),
         ("simcheck", [HERE / "simcheck.py", pom], False),
     ]
     if draft:
@@ -106,7 +108,7 @@ def main():
         "schema": [str(HERE / "pom.py"), "schema", pom],
         "gate(I1–I4)": [str(HERE / "gate.py"), pom] + (["--draft", str(draft)] if draft else []),
         "scan-numbers": [str(HERE / "gate.py"), pom] + (["--draft", str(draft), "--scan-numbers"] if draft else ["--scan-numbers"]),
-        "figcheck": [str(HERE / "figcheck.py"), pom, "--base", str(pom.parent)],
+        "figcheck": [str(x) for x in fig_args],
         "simcheck": [str(HERE / "simcheck.py"), pom],
         "numbers2results": ([str(HERE / "numbers2results.py"), str(draft), "--out", "results-candidates.md"]
                             if draft else []),
@@ -161,3 +163,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """ledger2yaml.py — build paper.yaml (POM v0.1) from an existing 主张账本.md + citations.csv.
 
 Read-only on inputs; writes one file. This is the slice-runner for D1.
@@ -43,7 +43,7 @@ def parse_claims(md: str):
         cid = cells[0]
         if re.fullmatch(r"C\d+", cid) and len(cells) >= 6:
             text, sup, ev, risk, disp = cells[1], cells[2], cells[3], cells[4], cells[5]
-            cites = re.findall(r"\[(\d+)\]", ev)
+            cites = re.findall(r"\[(\d+)\]", sup + " " + ev)
             secs = re.findall(r"§[\d.]+", ev)
             falsifiable = "不可证伪" not in disp and "不可证伪" not in risk
             status = "dropped" if disp.startswith("删") else "resolved"
@@ -194,3 +194,4 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

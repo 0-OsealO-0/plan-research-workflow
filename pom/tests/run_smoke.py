@@ -314,10 +314,23 @@ def t_figcheck_strict_claims(tmp):
     assert "1 block" in p.stdout, p.stdout
 
 
+def t_pipeline_strict_claims(tmp):
+    d = Path(tmp) / "proj"
+    shutil.copytree(GOOD, d)
+    (d / "a.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+    pom = d / "paper.yaml"
+    pom.write_text(pom.read_text(encoding="utf-8") + "\nfigures:\n- id: f1\n  file: a.svg\n  caption: 图1 示意\n",
+                   encoding="utf-8")
+    p = run(SCRIPTS / "pipeline.py", pom, "--no-html", "--out", d / "o1")
+    assert p.returncode == 0, p.stdout + p.stderr
+    p = run(SCRIPTS / "pipeline.py", pom, "--no-html", "--strict-claims", "--out", d / "o2")
+    assert p.returncode == 1, p.stdout + p.stderr
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
-        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_doc_check,
+        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
     ]
     failed = 0

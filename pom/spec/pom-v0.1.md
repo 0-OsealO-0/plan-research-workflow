@@ -139,7 +139,7 @@ simulation: []
 | `figcheck.py` | F1–F7 | 0 / 1 / 2 |
 | `simcheck.py` | S0–S3（只报告） | 0 / 2 |
 | `tone-hint.py` | 语言弱提示（恒 0） | 0 / 2 |
-| `pipeline.py` | 串全链 + `report.md/html` + receipt | 0 / 1 / 2 |
+| `pipeline.py` | 串全链 + `report.md/html` + receipt；`--strict-claims` 把图-主张缺失升为 block | 0 / 1 / 2 |
 
 `report.md` 固定含「未通过项与修复命令」一节，可原样复制执行。
 
@@ -179,4 +179,5 @@ voice:
 - 0.1（本版）：I1–I4 门禁 + F1–F7 / S0–S3 检查器（W3/W5 提前落地）；字段只增不改。
 - 0.2：`figures.checked` 由 figcheck 自动填；`results.locations` 由扫描器自动发现。
 - 1.0：`simulation` 四模板定稿（当前已有提示级模板，未定稿）。
+
 
