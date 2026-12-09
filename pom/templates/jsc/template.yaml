@@ -1,6 +1,3 @@
-# 计算机学报（Chinese Journal of Computers）——二手版式规格
-# 来源：textira.com/zh/templates/zh-jsc（2026-12-09 抓取）。未取到官方 Word 模板。
-# 不可渲染，只用于成稿版式核对。
 template:
   id: jsc
   label: 计算机学报（中文，二手规格）
@@ -13,6 +10,13 @@ template:
     note: 官方模板未取到；本规格为二手版式说明整合，投稿前以当期征稿须知为准
     retrieved: 2026-12-09
   renderable: false
+  submission:
+    profile: generic-zh
+    authors_contribution: required
+    funding: required
+    data_availability: required
+    ai_statement: required
+    highlights: 'off'
 page:
   width_cm: 21.0
   height_cm: 29.7
@@ -22,10 +26,16 @@ page:
   footer: false
 styles: {}
 sections:
-  - abstract_zh
-  - keywords
+- abstract_zh
+- keywords
 rules:
   columns: 2
   blind_review: true
-  words_range: [8000, 12000]
-  header_fields: ["中文题名", "英文题名", "摘要", "关键词"]
+  words_range:
+  - 8000
+  - 12000
+  header_fields:
+  - 中文题名
+  - 英文题名
+  - 摘要
+  - 关键词

@@ -63,3 +63,18 @@ python pom/scripts/template_check.py --template pom/templates/seu-thesis-2025 --
 抽不到、留在 `rules` 之外的：图注字号与线宽、三线表线型、公式编号、页眉页码、参考文献条目格式。
 `template_check.py` 只查抽得到的项；查不到的项不要假装查了。
 
+## submission：投稿合规的严重级
+
+每个模板可带 `template.submission`，`compliance.py --template` 按它决定 block 还是 report：
+
+```yaml
+submission:
+  profile: generic-zh        # generic-zh / elsevier / ieee，其余项可逐条覆盖
+  authors_contribution: required   # required=block, optional=report, off=不查
+  funding: required
+  data_availability: required
+  ai_statement: required
+  highlights: off
+```
+
+阈值仍取 `rules.abstract_max_chars`、`rules.keywords_range`。没有 `profile` 的模板按 `off` 处理，不猜。

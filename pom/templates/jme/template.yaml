@@ -10,6 +10,13 @@ template:
     sha256: 43cd5d65eaa4c6cf394bbd4abfd3a234fc24bd85f826a5753e7f80cf37f68bb2
     extracted_at: '2026-12-09T00:25:15+00:00'
   base: base.docx
+  submission:
+    profile: generic-zh
+    authors_contribution: required
+    funding: required
+    data_availability: required
+    ai_statement: required
+    highlights: 'off'
 page:
   width_cm: 21.0
   height_cm: 29.7

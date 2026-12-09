@@ -14,6 +14,13 @@ template:
     sha256: 2c420452505c2c955c39eb4a6d3914653ee0e65287dff4d22d9723b4a0f58504
     extracted_at: '2026-12-09T00:24:28+00:00'
   base: base.docx
+  submission:
+    profile: generic-zh
+    authors_contribution: required
+    funding: required
+    data_availability: required
+    ai_statement: required
+    highlights: 'off'
 page:
   width_cm: 21.0
   height_cm: 29.7
@@ -96,4 +103,3 @@ unmapped_roles:
 - title
 - ref
 - caption
-

@@ -88,10 +88,17 @@ def cr_title(doi: str) -> tuple[str, str]:
     import json
     import urllib.parse
 
-    url = "https://api.crossref.org/works/" + urllib.parse.quote(doi, safe="")
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    req_headers = {"User-Agent": UA}
     try:
-        with urllib.request.urlopen(req, timeout=20) as fh:
+        if doi.lower().startswith("10.48550/arxiv"):
+            url = "https://api.datacite.org/dois/" + urllib.parse.quote(doi, safe="/")
+            with urllib.request.urlopen(urllib.request.Request(url, headers=req_headers), timeout=20) as fh:
+                data = json.loads(fh.read().decode("utf-8", "replace"))
+            titles = ((data.get("data") or {}).get("attributes") or {}).get("titles") or []
+            title = (titles[0].get("title", "") if titles else "").strip()
+            return ("", "") if not title else ("ok", title)
+        url = "https://api.crossref.org/works/" + urllib.parse.quote(doi, safe="")
+        with urllib.request.urlopen(urllib.request.Request(url, headers=req_headers), timeout=20) as fh:
             data = json.loads(fh.read().decode("utf-8", "replace"))
         title = " ".join((data.get("message") or {}).get("title") or [""]).strip()
         return ("", "") if not title else ("ok", title)

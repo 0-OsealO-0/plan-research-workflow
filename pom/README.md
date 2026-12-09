@@ -36,7 +36,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
 | `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
 | `scripts/simcheck.py` | 仿真六项检查（S4 参数来源可核验、S5 收敛给残差） |
-| `scripts/compliance.py` | 投稿合规（highlights 3–5 条且 ≤85 字符、CRediT、AI 声明、双盲、数据可用性）；默认只报，`--strict` 违规退出 1 |
+| `scripts/compliance.py` | 投稿合规：默认查 highlights/CRediT/AI 声明/双盲/数据可用性且只报；`--template <模板目录>` 改按模板 `submission` 段定严重级（required→block）并加查摘要字数、关键词个数；`--strict` 有 block 时退出 1 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
 | `scripts/voice-anchor.py` | 从论文正文提取声音基线 `voice.yaml`（句长分布/标点/用词密度） |
