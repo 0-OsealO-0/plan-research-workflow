@@ -363,6 +363,28 @@ def _find_anchor(doc, pattern, after=-1):
     return None, None
 
 
+def _strip_comments(path):
+    """模板自带的批注会在页面右侧显示批注框，定稿前清掉（正文不变）。"""
+    import shutil
+    import zipfile
+    tmp = Path(str(path) + ".tmp.docx")
+    drop = ("word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml", "word/people.xml")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            if item.filename in drop:
+                continue
+            data = zin.read(item.filename)
+            if item.filename.startswith("word/") or item.filename == "[Content_Types].xml":
+                text = data.decode("utf-8", "ignore")
+                for tag in ("commentRangeStart", "commentRangeEnd", "commentReference"):
+                    text = re.sub(r"<w:" + tag + r"[^>]*/>", "", text)
+                    text = re.sub(r"<w:" + tag + r"[^>]*>.*?</w:" + tag + r">", "", text, flags=re.S)
+                data = text.encode("utf-8")
+            zout.writestr(item, data)
+    shutil.move(str(tmp), str(path))
+    return True
+
+
 def _repair_after_word(path):
     """Word 存盘会把 Normal 的中文字体改写掉，这里补回来（只动样式，不动内容）。"""
     from docx import Document as _Doc
@@ -487,6 +509,7 @@ def main(argv=None):
                     help="源稿缺「关键词」行时，渲染时补这一行（如 \"a；b；c\"）")
     ap.add_argument("--drop-extra", action="store_true", help="按模板 rules.allowed_extra_sections 剥离额外一级节")
     ap.add_argument("--no-normalize-captions", action="store_true", help="不统一图/表编号空格（默认统一为「图 1-1」）")
+    ap.add_argument("--strip-comments", action="store_true", help="清掉模板自带批注（右侧批注框）")
     ap.add_argument("--update-toc", action="store_true", help="渲染后用 Word COM 更新目录与域（需已安装 Word）")
     ap.add_argument("--skip-toc", action="store_true", help="不插目录域（调试用）")
     a = ap.parse_args(argv)
@@ -865,6 +888,9 @@ def main(argv=None):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
+    if getattr(a, "strip_comments", False):
+        _strip_comments(out)
+        print("[clean] 已清除模板批注")
     if a.update_toc:
         script = Path(__file__).with_name("update_toc.ps1")
         import os as _os
