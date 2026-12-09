@@ -9,6 +9,45 @@ produce, and which machine check gates it.
 
 ---
 
+## 三分钟上手（v2.0）
+
+```bash
+# 1) 体检：缺什么、下一步跑什么
+python pom/scripts/help.py --dir <稿件目录>
+
+# 2) 旧资产一次性迁移（主张账本 + citations.csv + 正文 → paper.yaml）
+python pom/scripts/pom.py migrate --ledger 主张账本.md --citations citations.csv --draft 正文.md --out paper.yaml
+
+# 3) 一条命令跑完：schema → 门禁 → 数字 → 图 → 仿真 → 回执 → 报告
+python pom/scripts/pipeline.py paper.yaml --draft 正文.md
+
+# 4) 出 Word（按模板）
+python pom/scripts/render_docx.py --draft 正文.md --template pom/templates/seu-thesis-2025 --title "题名" --out 论文.docx
+```
+
+末行是 `0 block / N report` 才算过：`block` 是硬伤（缺证据、数字不一致、引用未核验），`report` 是提示。
+
+### 模板
+
+| 模板 | 用途 | 出口 |
+|---|---|---|
+| `seu-thesis-2025` | 东南大学本科毕业论文 | Word |
+| `aas` / `aes` / `jme` / `jsc` | 自动化学报 / 电子学报 / 机械工程学报 / 计算机学报 | Word 或 LaTeX |
+
+自己学校的模板：`python pom/scripts/template_import.py --docx 你校模板.docx --out pom/templates/xxx`，导入器会列出没识别出来的项，剩下的手工填进 `template.yaml`。
+
+### 交付前自检
+
+```bash
+python pom/scripts/acceptance.py      # 端到端验收
+python pom/scripts/bench.py           # 检查器基准
+python pom/tests/run_smoke.py         # 冒烟（不依赖 pytest）
+python pom/scripts/regress.py --all   # 真实稿回归（路径见 regress-cases.yaml）
+python pom/scripts/doc_check.py       # 文档与脚本是否一致
+```
+
+---
+
 ## 为什么需要它
 
 大多数「AI 写论文」的失败不是文笔问题，而是顺序问题：先写、再补文献、最后才发现论证
