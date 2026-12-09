@@ -353,7 +353,10 @@ def _splice_zones(target, scratch):
         if None in (ta, tb):
             continue
         lo = ta if replace_anchor else ta + 1
+        W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
         for el in list(target.element.body)[lo:tb]:
+            if el.find(f".//{W}sectPr") is not None:
+                continue  # 承载分节符的段落必须保留，否则页眉/页码会跟着丢
             el.getparent().remove(el)
         if sa is None or sb is None:
             continue
@@ -461,6 +464,9 @@ def main(argv=None):
         print("E: template.yaml 缺 body/h1 规格", file=sys.stderr)
         return 1
 
+    DEFAULT_DROP = {"作者贡献", "数据可用性", "利益冲突", "基金资助", "Highlights", "Graphical abstract"}
+    STRUCT_HEAD = re.compile(r"^(第[一二三四五六七八九十]+章|摘[\s\u3000]*要|ABSTRACT|目[\s\u3000]*录|参考文献|附[\s\u3000]*录|致[\s\u3000]*谢|关键词|Key\s*words)")
+
     draft = Path(a.draft)
     if not draft.exists():
         print(f"E: 找不到 {draft}", file=sys.stderr)
@@ -468,6 +474,21 @@ def main(argv=None):
     paper = load_yaml(Path(a.paper)) if a.paper else {}
     meta = (paper.get("paper") or {}) if paper else {}
     draft_text = draft.read_text(encoding="utf-8-sig")
+    if a.drop_extra:
+        allowed = set(((t.get("rules") or {}).get("allowed_extra_sections") or []))
+        drop_set = set(((t.get("rules") or {}).get("drop_sections") or [])) | DEFAULT_DROP
+        drop_set -= allowed
+        kept, dropped = [], []
+        for block in re.split(r"(?m)^(?=# )", draft_text):
+            m = re.match(r"#\s+(.+)", block)
+            title = m.group(1).strip() if m else ""
+            if title and title in drop_set:
+                dropped.append(title)
+                continue
+            kept.append(block)
+        draft_text = "".join(kept)
+        if dropped:
+            print(f"[drop-extra] 源稿剥离（渲染前）：{dropped}")
     sections = t.get("sections") or []
     rules = {**(t.get("rules") or {}), **((t.get("template") or {}).get("rules") or {})}
     want_cover = a.cover if a.cover is not None else (1 if rules.get("cover", True) else 0)
@@ -678,7 +699,7 @@ def main(argv=None):
             set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
             print("[WARN] 参考文献缺失：draft 无该节且未给 --citations", file=sys.stderr)
 
-    raw_lines = draft.read_text(encoding="utf-8-sig").splitlines()
+    raw_lines = draft_text.splitlines()
     _i = 0
     while _i < len(raw_lines):
         raw = raw_lines[_i]
@@ -800,7 +821,7 @@ def main(argv=None):
                             "-File", str(script), "-Doc", str(out)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         print("[toc] " + ((r.stdout or r.stderr).strip()[-200:] or f"exit {r.returncode}"))
-    if a.drop_extra:
+    if a.drop_extra and not anchored:
         allowed = set(((t.get("rules") or {}).get("allowed_extra_sections") or []))
         n = drop_extra_sections(str(out), allowed)
         print(f"[drop-extra] 剥离额外一级节 {n} 段（白名单 {sorted(allowed) if allowed else '空'}）")
