@@ -406,6 +406,35 @@ def t_compliance(tmp):
     assert "K4" in p.stdout
 
 
+def t_replay(tmp):
+    """要点复现：独立写稿 PASS；照抄原文 FAIL（LCS 兜底）。"""
+    d = Path(tmp) / "replay"
+    d.mkdir()
+    (d / "spec.yaml").write_text(
+        "claims:\n- id: K1\n  keywords: [alpha, beta]\n"
+        "key_numbers:\n- {value: 12.5}\n"
+        "sections: [Abstract, Results]\n",
+        encoding="utf-8",
+    )
+    (d / "draft.md").write_text(
+        "# Abstract\n\nalpha beta findings about landing pads.\n\n# Results\n\nValue 12.5 seconds.\n",
+        encoding="utf-8",
+    )
+    (d / "orig.txt").write_text(
+        "# Abstract\n\nCompletely different prose about vertiports and queueing dynamics. " * 40,
+        encoding="utf-8",
+    )
+    r = run(SCRIPTS / "replay.py", "compare", "--spec", d / "spec.yaml",
+            "--draft", d / "draft.md", "--original", d / "orig.txt")
+    assert r.returncode == 0, r.stdout + r.stderr
+    # 照抄原文 → 必须 FAIL
+    (d / "copy.md").write_text((d / "orig.txt").read_text(encoding="utf-8"), encoding="utf-8")
+    r2 = run(SCRIPTS / "replay.py", "compare", "--spec", d / "spec.yaml",
+             "--draft", d / "copy.md", "--original", d / "orig.txt")
+    assert r2.returncode == 1, r2.stdout + r2.stderr
+    assert "FAIL" in r2.stdout
+
+
 def t_repro_init(tmp):
     d = tmp / "proj"
     d.mkdir()
@@ -426,7 +455,7 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra,
+        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra, t_replay,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
@@ -448,6 +477,7 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 
