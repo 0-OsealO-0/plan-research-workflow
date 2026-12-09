@@ -438,6 +438,19 @@ def main(argv=None):
             continue
         if in_toc or not line.strip():
             continue
+        mi = re.match(r"^!\[[^\]]*\]\(([^)]+)\)\s*$", line.strip())
+        if mi:
+            from docx.shared import Mm
+            img = Path(mi.group(1))
+            if not img.is_absolute():
+                img = draft.parent / img
+            if img.exists():
+                wmm = float(((t.get("rules") or {}).get("figure_width_mm")) or 140)
+                doc.add_picture(str(img), width=Mm(wmm))
+                lines += 1
+            else:
+                print(f"[WARN] 图缺失，跳过：{img}", file=sys.stderr)
+            continue
         par = doc.add_paragraph(style="Normal")
         r = par.add_run(md_strip(line.strip()))
         set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
