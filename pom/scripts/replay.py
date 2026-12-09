@@ -1,4 +1,4 @@
-"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
+﻿"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
 
 用法：
   python replay.py compare --spec spec.yaml --draft draft.md --original original.txt [--out report.md]
@@ -19,6 +19,15 @@ import sys
 from pathlib import Path
 
 import yaml
+
+
+BOILERPLATE_SECTIONS = {"keywords", "author information", "acknowledgment",
+                        "acknowledgements", "conflicts of interest", "funding",
+                        "data availability statement"}
+
+
+def is_boilerplate(name):
+    return " ".join(str(name).strip().lower().split()) in BOILERPLATE_SECTIONS
 
 
 def flat(s: str) -> str:
@@ -105,7 +114,7 @@ def main(argv=None):
             num_miss.append(v)
 
     sections = [s for s in (spec.get("sections") or [])]
-    sec_miss = [s for s in sections if s.split()[0].lower() not in low]
+    sec_miss = [s for s in sections if s.split()[0].lower() not in low and not is_boilerplate(s)]
 
     dt, ot = norm(draft), norm(orig)
     sd, so = shingles(dt), shingles(ot)
@@ -140,5 +149,7 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
 
 
