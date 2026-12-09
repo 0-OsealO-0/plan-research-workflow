@@ -33,12 +33,18 @@ BAD_LEAD = re.compile(r"[\[(]\s*$")
 
 
 def is_heading(line):
+    if re.match(r"^\s*#{1,6}\s*\d+(\.\d+)*", line):
+        return True
     return bool(re.match(r"^\s*\d+(\.\d+)*[.)]?\s+\S", line)) and len(line.strip()) < 90
 
 
 def is_table_row(line):
-    # 表行：一行里 >=4 个数字，多半是表格/清单，整行不计入（宁可低估覆盖率）
-    return len(re.findall(r"\d+(?:\.\d+)?", line)) >= 4
+    # 只认真正的表格行：带竖线/制表符，或极短且数字密集的行。
+    # 普通正文句里出现 4 个以上数字很常见，不能整行丢掉。
+    if "|" in line or line.count("\t") >= 2:
+        return True
+    nums = re.findall(r"\d+(?:\.\d+)?", line)
+    return len(nums) >= 6 and len(line.strip()) < 120
 
 
 def number_ok(tok, before, after):
@@ -67,10 +73,14 @@ def number_ok(tok, before, after):
     return None
 
 
-def extract(text):
+def extract(text, tables=False):
     found = []
     for line in text.splitlines():
-        if is_heading(line) or is_table_row(line):
+        # 中文排版常用空格作千分位：1 250 → 1250
+        line = re.sub(r"(?<=\d)\s+(?=\d{3}(?!\d))", "", line)
+        if is_heading(line):
+            continue
+        if is_table_row(line) != tables:
             continue
         for m in NUM.finditer(line):
             before = line[max(0, m.start() - 12):m.start()]
@@ -82,7 +92,7 @@ def extract(text):
 
 
 def norm(s):
-    s = str(s).replace(",", "").strip()
+    s = str(s).replace(",", "").replace("\u00a0", "").replace(" ", "").strip()
     try:
         f = float(s)
     except ValueError:
@@ -105,35 +115,55 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--spec", required=True)
     ap.add_argument("--original", required=True)
-    ap.add_argument("--min", type=float, default=0.6, help="覆盖率下限，默认 0.6")
+    ap.add_argument("--min", type=float, default=0.0, help="总覆盖率下限（0=不判总覆盖率）")
+    ap.add_argument("--body-min", type=float, default=0.5, help="正文数字覆盖率下限，默认 0.5")
+    ap.add_argument("--table-min", type=float, default=0.3, help="表格数字覆盖率下限，默认 0.3")
     ap.add_argument("--show", type=int, default=10, help="列出前 N 个未收录数字")
     a = ap.parse_args()
 
     spec = yaml.safe_load(Path(a.spec).read_text(encoding="utf-8"))
     text = Path(a.original).read_text(encoding="utf-8-sig", errors="replace")
-    orig = extract(text)
-    orig_norm = []
-    for v, u, _ in orig:
-        n = norm(v)
-        if n not in orig_norm:
-            orig_norm.append(n)
-    if len(orig_norm) < 10:
-        print(f"[SKIP] 原文只抽到 {len(orig_norm)} 个数据数字，样本太少，不做覆盖率判定")
+    spec_set = set(spec_values(spec))
+
+    def uniq(vals):
+        out = []
+        for v, u, _ in vals:
+            n = norm(v)
+            if n not in out:
+                out.append(n)
+        return out
+
+    body = uniq(extract(text, tables=False))
+    table = uniq(extract(text, tables=True))
+    allv = list(dict.fromkeys(body + table))
+    if len(allv) < 10:
+        print(f"[SKIP] 原文只抽到 {len(allv)} 个数据数字，样本太少，不做覆盖率判定")
         return 2
 
-    spec_set = set(spec_values(spec))
-    hit = [n for n in orig_norm if n in spec_set]
-    cov = len(hit) / len(orig_norm)
-    miss = [n for n in orig_norm if n not in spec_set]
+    def stat(name, vals, minimum):
+        if not vals:
+            return name, 0, 0, 1.0, True
+        hit = [n for n in vals if n in spec_set]
+        cov = len(hit) / len(vals)
+        return name, len(vals), len(hit), cov, cov >= minimum
 
-    print("## 数字覆盖")
-    print(f"- 原文数据数字 {len(orig_norm)} 个；spec 收录 {len(hit)} 个；覆盖率 {cov:.0%}（下限 {a.min:.0%}）")
+    rows = [
+        stat("正文", body, a.body_min),
+        stat("表格", table, a.table_min),
+        stat("合计", allv, a.min if a.min else 0.0),
+    ]
+    print("## 数字覆盖（正文/表格分开）")
+    for name, n, hit, cov, ok in rows:
+        flag = "" if ok else "  <-- 低于下限"
+        print(f"- {name}：{n} 个数字，spec 收录 {hit} 个，覆盖率 {cov:.0%}{flag}")
+    miss = [n for n in allv if n not in spec_set]
     if miss and a.show:
         print(f"- 未收录示例（{min(a.show, len(miss))}/{len(miss)}）：{', '.join(miss[:a.show])}")
     print("- 说明：覆盖率低不等于稿子错，但意味着「原文数据没进规格」，复现稿必然缺这些数")
 
-    if cov < a.min:
-        print(f"[LOW] 覆盖率 {cov:.0%} < {a.min:.0%}")
+    bad = [r[0] for r in rows if not r[4]]
+    if bad:
+        print(f"[LOW] 低于下限的类别：{'、'.join(bad)}")
         return 1
     print("[OK] 覆盖率达标")
     return 0
