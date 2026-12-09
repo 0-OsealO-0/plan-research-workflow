@@ -79,8 +79,20 @@ def main(argv=None):
     m = page.get("margins_cm") or {}
     for side, val in (("left_margin", m.get("left")), ("right_margin", m.get("right")),
                       ("top_margin", m.get("top")), ("bottom_margin", m.get("bottom"))):
+        if val is None:
+            print(f"SKIP 页边距 {side.replace('_margin', '')}  [模板未给出，不猜]")
+            continue
         check(f"页边距 {side.replace('_margin', '')}", cm(getattr(sec, side)) == val,
               f"{cm(getattr(sec, side))} vs {val}")
+
+    cols = page.get("columns")
+    if cols:
+        node = sec._sectPr.xpath("./w:cols")
+        got = 1
+        if node:
+            v = node[0].get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}num")
+            got = int(v) if v else 1
+        check("分栏数", got == cols, f"{got} 栏 vs 要求 {cols} 栏")
 
     styles = t.get("styles") or {}
     for role, style_name in (("body", "Normal"), ("h1", "Heading 1"), ("h2", "Heading 2")):
@@ -132,6 +144,12 @@ def main(argv=None):
             check("中文摘要字数", False, "没找到摘要段")
 
     # 只在「短段落」里认章节标题，避免声明正文里出现的「致谢」等词误命中
+    wr = rules.get("words_range")
+    if wr:
+        body = "".join(p.text for p in doc.paragraphs)
+        n = len(re.findall(r"[\u4e00-\u9fff]", body))
+        check("全文字数", wr[0] <= n <= wr[1], f"{n} 汉字（要求 {wr[0]}–{wr[1]}）")
+
     # 摘要/ABSTRACT/关键词常在同一段里（如「摘要  本文…」），不能只扫短段落
     INLINE = {"abstract_zh", "abstract_en", "keywords"}
     positions = {}

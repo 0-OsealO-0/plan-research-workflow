@@ -1,0 +1,31 @@
+# 电子学报（Acta Electronica Sinica）——二手版式规格
+# 来源：textira.com/zh/templates/zh-aes（2026-12-09 抓取）。官方 Word 模板在「下载中心」需登录，未取到。
+# 因此本模板不可渲染（无 base.docx），只用于成稿的版式核对：双栏、A4、字数区间、盲审要求。
+template:
+  id: aes
+  label: 电子学报（中文，二手规格）
+  kind: journal
+  language: zh
+  format: docx
+  source:
+    type: secondary
+    url: https://textira.com/zh/templates/zh-aes
+    note: 官方模板未公开下载；本规格为二手版式说明整合，投稿前以当期征稿须知为准
+    retrieved: 2026-12-09
+  renderable: false
+page:
+  width_cm: 21.0
+  height_cm: 29.7
+  margins_cm: null
+  columns: 2
+  header: true
+  footer: false
+styles: {}
+sections:
+  - abstract_zh
+  - keywords
+rules:
+  columns: 2
+  blind_review: true
+  words_range: [8000, 15000]
+  header_fields: ["中文题名", "英文题名", "摘要", "关键词"]
