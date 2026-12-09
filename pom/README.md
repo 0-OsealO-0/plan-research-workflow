@@ -48,7 +48,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/doc_check.py` | 文档与实现一致性 |
 | `scripts/repro_init.py` | 生成最小可复现包 `repro/`（README/env.txt/run.sh/run.ps1/seeds.py/manifest.json；`--force` 才覆盖） |
 | `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
-| `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号）；`--cover` 缺省跟随 `rules.cover`，期刊模板可显式 `--cover 0` |
+| `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号）；`--cover` 缺省跟随 `rules.cover`，期刊模板可显式 `--cover 0`；`--drop-extra` 按模板白名单剥离额外一级节（一稿两出） |
 | `scripts/template_check.py` | 校验成稿符合模板规格（页面/样式/关键词/章节/摘要字数）；`--strict` 对白名单外的额外一级节报警（模板 `rules.allowed_extra_sections`） |
 | `fixtures/` | 合成回归：`good` 好稿 0 block，`bad` 坏稿须拦到 C1/C2/K1/R1 与未核验引用；`strict`/`f5-missing-claim`/`f6-*`/`sim-*` 是 bench 的 strict-claims 与 F5/F6/仿真回归夹具 |
 | `fixtures/migrate` | 合成旧资产样例（账本 + citations.csv + 稿），用于迁移与走查测试 |
@@ -72,5 +72,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 - 正文断言是否被引文支持；
 - 真实图与真实仿真的资产质量（缺资产时只在合成用例上验证过）；
 - 投稿合规（highlights 字数、CRediT、AI 声明、双盲脱敏、预警名单）——计划在后续阶段补。
+
+
 
 

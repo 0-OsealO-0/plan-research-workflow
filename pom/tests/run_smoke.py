@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """run_smoke.py — pom 子包冒烟测试（不依赖 pytest）。
 
 用法: python pom/tests/run_smoke.py；退出码 0 全绿，1 有失败。
@@ -330,6 +330,36 @@ def t_pipeline_strict_claims(tmp):
     assert p.returncode == 1, p.stdout + p.stderr
 
 
+def t_drop_extra(d):
+    """--drop-extra：SEU 版剥掉期刊附加节，AAS 版白名单内不剥。"""
+    src = d / "d.md"
+    src.write_text(
+        "# 第一章 引言\n\n正文。\n\n# 作者贡献\n\n甲：建模。\n\n"
+        "# 数据可用性\n\n数据存于仓库。\n\n# 结论\n\n结。\n",
+        encoding="utf-8",
+    )
+    from docx import Document
+
+    aas = SCRIPTS.parent / "templates" / "aas"
+    out1 = d / "aas.docx"
+    r = run(SCRIPTS / "render_docx.py", "--draft", src, "--template", aas,
+            "--out", out1, "--drop-extra")
+    assert r.returncode == 0, r.stdout + r.stderr
+    t1 = "\n".join(p.text for p in Document(str(out1)).paragraphs)
+    assert "作者贡献" in t1 and "数据可用性" in t1, t1
+
+    seu = SCRIPTS.parent / "templates" / "seu-thesis-2025"
+    if not (seu / "base.docx").exists():
+        return
+    out2 = d / "seu.docx"
+    r2 = run(SCRIPTS / "render_docx.py", "--draft", src, "--template", seu,
+             "--out", out2, "--drop-extra")
+    assert r2.returncode == 0, r2.stdout + r2.stderr
+    t2 = "\n".join(p.text for p in Document(str(out2)).paragraphs)
+    assert "作者贡献" not in t2 and "数据可用性" not in t2, t2
+    assert "引言" in t2 and "结论" in t2, t2
+
+
 def t_template_extra_sections(tmp):
     from docx import Document
     tp = tmp / "tpl"
@@ -396,7 +426,7 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_template_extra_sections,
+        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
@@ -418,5 +448,7 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
 
 

@@ -182,6 +182,39 @@ def set_para(par, spec, fallback_indent=None):
 ROLE_TO_STYLE = {"h1": "Heading 1", "h2": "Heading 2", "h3": "Heading 3", "title": "Title"}
 
 
+def drop_extra_sections(path: str, allowed: set) -> int:
+    """按模板白名单剥离额外一级节（校内版去掉期刊附加节）。返回删除段数。"""
+    from docx import Document
+
+    doc = Document(path)
+    KNOWN = re.compile(r"^(第[一二三四五六七八九十百]+章|附\s*录|参考文献|致谢|后\s*记|结\s*论|总\s*结|目\s*录|摘\s*要|ABSTRACT|独创性声明|使用授权|AI\s*工具|关键词)")
+
+    def is_h1(p):
+        return p.style is not None and p.style.name in ("Heading 1", "标题 1") and p.text.strip()
+
+    def keep(text):
+        return bool(KNOWN.match(text)) or text.strip() in allowed
+
+    body = doc.element.body
+    removed = 0
+    while True:
+        paras = list(doc.paragraphs)
+        hit = next((i for i, p in enumerate(paras) if is_h1(p) and not keep(p.text.strip())), None)
+        if hit is None:
+            break
+        j = hit
+        while j < len(paras):
+            q = paras[j]
+            if j > hit and is_h1(q) and keep(q.text.strip()):
+                break
+            body.remove(q._p)
+            removed += 1
+            j += 1
+    if removed:
+        doc.save(path)
+    return removed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft", required=True)
@@ -191,6 +224,7 @@ def main(argv=None):
     ap.add_argument("--citations", help="citations.csv；有则据此生成参考文献，不编造")
     ap.add_argument("--title", help="封面题名；缺省用 paper.yaml 的 title，再缺省用稿件首行小标题")
     ap.add_argument("--cover", type=int, default=None, choices=[0, 1])
+    ap.add_argument("--drop-extra", action="store_true", help="按模板 rules.allowed_extra_sections 剥离额外一级节")
     a = ap.parse_args(argv)
 
     try:
@@ -389,6 +423,10 @@ def main(argv=None):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
+    if a.drop_extra:
+        allowed = set(((t.get("rules") or {}).get("allowed_extra_sections") or []))
+        n = drop_extra_sections(str(out), allowed)
+        print(f"[drop-extra] 剥离额外一级节 {n} 段（白名单 {sorted(allowed) if allowed else '空'}）")
     print(f"[OK] {out}  正文段 {lines}  复制结构件 {copied}")
     print(f"       标题角色：{[r for r in ROLE_TO_STYLE if r in styles]}")
     if not base_path.exists():
@@ -399,4 +437,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
