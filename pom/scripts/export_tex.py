@@ -177,14 +177,30 @@ def main(argv=None):
     ap.add_argument("--pom", default="")
     ap.add_argument("--template", choices=["ieee", "elsevier"], default="ieee")
     ap.add_argument("--title", default="")
+    ap.add_argument("--force", action="store_true", help="课程论文也强行导出 LaTeX")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
 
     out = Path(a.out)
+    if a.pom and not Path(a.pom).exists():
+        print(f"E: --pom 不存在（{a.pom}）；课程论文请直接用 --citations 或改走 export_docx.py", file=sys.stderr)
+        return 2
+    if a.pom and not a.force:
+        try:
+            import yaml
+            ptype = ((yaml.safe_load(open(a.pom, "r", encoding="utf-8-sig")) or {}).get("paper") or {}).get("type")
+        except Exception:  # noqa: BLE001
+            ptype = None
+        if ptype == "course":
+            print("[EXIT] paper.type=course：中文课程论文的交付件是 .docx（学院模板 + GB/T 7714），"
+                  "不是 IEEEtran/elsarticle。改用 scripts/export_docx.py；确要 LaTeX 加 --force。", file=sys.stderr)
+            return 1
+
     cit = Path(a.citations) if a.citations else (Path(a.pom).parent / "citations.csv" if a.pom else None)
     if not cit or not cit.exists():
         print(f"E: 找不到 citations.csv（{cit}）", file=sys.stderr)
         return 2
+
     rows = load_rows(cit)
     if not rows:
         print(f"E: {cit} 没有带题名的条目", file=sys.stderr)
