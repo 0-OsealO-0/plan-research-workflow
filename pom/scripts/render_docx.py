@@ -841,6 +841,43 @@ def main(argv=None):
             set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
             print("[WARN] 参考文献缺失：draft 无该节且未给 --citations", file=sys.stderr)
 
+    EQ_RE = re.compile(r"^\$\$(?:\[([A-Za-z0-9_\-]+)\])?\s*(.+?)\s*\$\$$")
+    EQ_REF = re.compile(r"@eq:([A-Za-z0-9_\-]+)")
+    CH_RE = re.compile(r"^第([一二三四五六七八九十\d]+)章")
+
+    def _ch_num(txt):
+        s = CH_RE.match(txt)
+        if not s:
+            return None
+        v = s.group(1)
+        cn = "零一二三四五六七八九十"
+        if v.isdigit():
+            return int(v)
+        if v == "十":
+            return 10
+        if "十" in v:
+            a, b = v.split("十")
+            return (cn.index(a) if a else 1) * 10 + (cn.index(b) if b else 0)
+        return cn.index(v)
+
+    eq_map, eq_seq, eq_live, cur_ch = {}, {}, {}, [0]
+    for _ln in draft_text.splitlines():
+        _lm = MD_HEAD.match(_ln)
+        if _lm and len(_lm.group(1)) == 1:
+            _c = _ch_num(md_strip(_lm.group(2).strip()))
+            if _c:
+                cur_ch[0] = _c
+            continue
+        _em = EQ_RE.match(_ln.strip())
+        if _em:
+            _k = cur_ch[0] or 1
+            eq_seq[_k] = eq_seq.get(_k, 0) + 1
+            if _em.group(1):
+                eq_map[_em.group(1)] = f"{_k}-{eq_seq[_k]}"
+
+    def _eqref(txt):
+        return EQ_REF.sub(lambda m: f"（{eq_map[m.group(1)]}）" if m.group(1) in eq_map else m.group(0), txt)
+
     raw_lines = draft_text.splitlines()
     _i = 0
     while _i < len(raw_lines):
@@ -870,6 +907,9 @@ def main(argv=None):
             if pending_refs and level == 1 and re.match(r"^附\s*录", text):
                 emit_refs()
                 pending_refs = False
+            if level == 1:
+                if _ch_num(text):
+                    cur_ch[0] = _ch_num(text)
             role = {1: "h1", 2: "h2", 3: "h3"}[level]
             sp = styles.get(role) or body_spec
             par = doc.add_paragraph(style=ROLE_TO_STYLE.get(role, "Normal"))
@@ -915,8 +955,26 @@ def main(argv=None):
             else:
                 print(f"[WARN] 图缺失，跳过：{img}", file=sys.stderr)
             continue
+        meq = EQ_RE.match(line.strip())
+        if meq:
+            from docx.enum.text import WD_TAB_ALIGNMENT
+            _k = cur_ch[0] or 1
+            eq_live[_k] = eq_live.get(_k, 0) + 1
+            num = f"{_k}-{eq_live[_k]}"
+            par = doc.add_paragraph(style="Normal")
+            pf = par.paragraph_format
+            pf.first_line_indent = Pt(0)
+            cw = int(sec.page_width - sec.left_margin - sec.right_margin)
+            pf.tab_stops.add_tab_stop(cw // 2, WD_TAB_ALIGNMENT.CENTER)
+            pf.tab_stops.add_tab_stop(cw, WD_TAB_ALIGNMENT.RIGHT)
+            r1 = par.add_run("\t" + meq.group(2))
+            set_run_font(r1, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            r2 = par.add_run("\t（" + num + "）")
+            set_run_font(r2, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            lines += 1
+            continue
         par = doc.add_paragraph(style="Normal")
-        text = md_strip(line.strip())
+        text = _eqref(md_strip(line.strip()))
         r = par.add_run(text if a.no_normalize_captions else norm_caption(text))
         set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
         set_para(par, body_spec)
