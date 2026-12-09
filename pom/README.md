@@ -44,7 +44,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template` 取 ieee / elsevier / zh，另有 `--title`、`--out`、`--force`）；`zh` 用 ctexart + gbt7714-numerical，无 TeX 只保证结构；`paper.type=course` 默认拦下，课程论文走 export_docx |
 | `scripts/ledger2yaml.py` | 账本→claims 片段；引文从「支撑类型」「证据位置」两格合并提取 |
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
-| `scripts/replay.py` | 要点复现基准：只拿 spec.yaml 重写，再和原文比主张覆盖/数字/章节，并用 Jaccard 与最长公共子串卡「照抄」 |
+| `scripts/replay.py` | 要点复现基准：只拿 spec.yaml 重写，再和原文比主张覆盖/**条件覆盖**/数字/章节，并用 Jaccard 与最长公共子串卡「照抄」 |
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
@@ -74,6 +74,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 - 正文断言是否被引文支持；
 - 真实图与真实仿真的资产质量（缺资产时只在合成用例上验证过）；
 - 投稿合规（highlights 字数、CRediT、AI 声明、双盲脱敏、预警名单）——计划在后续阶段补。
+
 
 
 

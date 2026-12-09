@@ -411,13 +411,13 @@ def t_replay(tmp):
     d = Path(tmp) / "replay"
     d.mkdir()
     (d / "spec.yaml").write_text(
-        "claims:\n- id: K1\n  keywords: [alpha, beta]\n"
+        "claims:\n- id: K1\n  keywords: [alpha, beta]\n  conditions: gamma\n"
         "key_numbers:\n- {value: 12.5}\n"
         "sections: [Abstract, Results]\n",
         encoding="utf-8",
     )
     (d / "draft.md").write_text(
-        "# Abstract\n\nalpha beta findings about landing pads.\n\n# Results\n\nValue 12.5 seconds.\n",
+        "# Abstract\n\nalpha beta findings about landing pads (gamma condition).\n\n# Results\n\nValue 12.5 seconds.\n",
         encoding="utf-8",
     )
     (d / "orig.txt").write_text(
@@ -477,6 +477,7 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
 
 

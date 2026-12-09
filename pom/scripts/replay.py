@@ -1,4 +1,4 @@
-﻿"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
+"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
 
 用法：
   python replay.py compare --spec spec.yaml --draft draft.md --original original.txt [--out report.md]
@@ -19,6 +19,14 @@ import sys
 from pathlib import Path
 
 import yaml
+
+
+def flat(s: str) -> str:
+    """小写、连字符折平、压空白；原文有 – 与 - 混用。"""
+    s = s.lower()
+    for ch in ("-", "\u2013", "\u2014", "\u2212"):
+        s = s.replace(ch, " ")
+    return " ".join(s.split())
 
 
 def norm(s: str) -> list[str]:
@@ -62,14 +70,23 @@ def main(argv=None):
     spec = yaml.safe_load(Path(a.spec).read_text(encoding="utf-8-sig")) or {}
     draft = Path(a.draft).read_text(encoding="utf-8-sig")
     orig = Path(a.original).read_text(encoding="utf-8-sig", errors="ignore")
-    low = draft.lower()
+    low = flat(draft)
 
     claims = spec.get("claims") or []
     cov = []
     for c in claims:
         kws = [str(k).lower() for k in (c.get("keywords") or [])]
-        hit = [k for k in kws if k in low]
+        hit = [k for k in kws if flat(k) in low]
         cov.append((c.get("id", "?"), len(hit), len(kws), [k for k in kws if k not in hit]))
+
+    cond = []
+    for c in claims:
+        raw = str(c.get("conditions") or "").strip()
+        if not raw:
+            continue
+        parts = [p.strip() for p in re.split(r"[、,，;；]", raw) if p.strip()]
+        hit = [p for p in parts if flat(p) in low]
+        cond.append((c.get("id", "?"), len(hit), len(parts), [p for p in parts if p not in hit]))
 
     nums = spec.get("key_numbers") or []
     num_hit = 0
@@ -96,17 +113,22 @@ def main(argv=None):
     lcs = lcs_len(draft, orig)
 
     ok_claims = all(h == n for _, h, n, _ in cov)
+    ok_cond = all(h == n for _, h, n, _ in cond)
     num_ratio = num_hit / max(1, num_hit + len(num_miss))
-    ok = ok_claims and num_ratio >= 0.8 and not sec_miss and jac < 0.05 and lcs <= 200
+    ok = ok_claims and ok_cond and num_ratio >= 0.8 and not sec_miss and jac < 0.05 and lcs <= 200
 
     lines = ["# 复现差距报告", "", f"- 原文：{a.original}（{len(orig)} 字符）", f"- 复现稿：{a.draft}（{len(draft)} 字符）"]
     lines += ["", "## 主张覆盖"]
     for cid, h, n, miss in cov:
         lines.append(f"- {cid}: {h}/{n}" + (f"  缺 {miss}" if miss else "  ✓"))
+    if cond:
+        lines += ["", "## 条件覆盖"]
+        for cid, h, n, miss in cond:
+            lines.append(f"- {cid}: {h}/{n}" + (f"  缺 {miss}" if miss else "  ✓"))
     lines += ["", "## 数字一致性", f"- 命中 {num_hit}/{num_hit + len(num_miss)}" + (f"，缺 {num_miss}" if num_miss else "  ✓")]
     lines += ["", "## 章节覆盖", f"- 缺 {sec_miss}" if sec_miss else "- 一级标题齐全  ✓"]
     lines += ["", "## 抄袭下限", f"- 5-gram Jaccard = {jac:.4f}（阈值 0.05）", f"- 最长公共子串 = {lcs} 字符"]
-    lines += ["", "## 判定", f"- {'PASS' if ok else 'FAIL'}（主张={'全' if ok_claims else '未全'}，数字={num_ratio:.0%}，章节={'全' if not sec_miss else '缺'}，Jaccard={jac:.3f}）"]
+    lines += ["", "## 判定", f"- {'PASS' if ok else 'FAIL'}（主张={'全' if ok_claims else '未全'}，条件={'全' if ok_cond else '缺'}，数字={num_ratio:.0%}，章节={'全' if not sec_miss else '缺'}，Jaccard={jac:.3f}）"]
 
     text = "\n".join(lines) + "\n"
     if a.out:
@@ -118,4 +140,5 @@ def main(argv=None):
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
 
