@@ -16,6 +16,7 @@ python pom/scripts/repro_init.py --dir <稿件目录>   # 生成 repro/ 最小�
 python pom/scripts/bench.py               # 12 项检查器 + good/bad + 8 条 strict/F5/F6/sim/图规范回归
 python pom/tests/run_smoke.py             # 冒烟 24 条
 python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实现是否一致
+python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.txt   # spec 收了多少原文数字
 ```
 
 ## 模板（templates/）
@@ -46,6 +47,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
 | `scripts/replay.py` | 要点复现基准：只拿 spec.yaml 重写，再和原文比主张覆盖/**条件覆盖**/数字/章节，并用 Jaccard 与最长公共子串卡「照抄」 |
 | `scripts/replay_judge.py` | 主张-章节映射 + 生成空白评审清单（`--spec`、`--draft`、`--out`） |
+| `scripts/replay_coverage.py` | 提取覆盖度：原文数据数字有多少进了 spec（`--spec`、`--original`、`--min`，默认 0.35） |
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
