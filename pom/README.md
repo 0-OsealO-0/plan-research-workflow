@@ -46,6 +46,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/doctor.py` | 稿件目录体检 |
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
 | `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
+| `scripts/figkit.py` | 推荐作图路径：套统一样式跑画图脚本，自动写 `<图>.provenance.json`（脚本/样式/数据 sha256）；缺 matplotlib 时提示装或改走手工/AI 图 |
 | `scripts/simcheck.py` | 仿真六项检查（S4 参数来源可核验、S5 收敛给残差） |
 | `scripts/compliance.py` | 投稿合规：默认查 highlights/CRediT/AI 声明/双盲/数据可用性且只报；`--template <模板目录>` 改按模板 `submission` 段定严重级（required→block）并加查摘要字数、关键词个数；`--strict` 有 block 时退出 1 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |

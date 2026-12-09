@@ -218,9 +218,17 @@ def check(pom_path, base_dir, strict=False):
                 reports.append(("report", "F6", fid, f"AI 生成图，声明：{note}"))
             gen = {}
         gscript = (gen.get("script") or "").strip()
-        if not gscript and origin != "generated":
+        _prov = None
+        if file_:
+            _fp = Path(base_dir) / file_
+            _cand = _fp.with_suffix(_fp.suffix + ".provenance.json")
+            if _cand.exists():
+                _prov = _cand
+        if _prov is not None:
+            reports.append(("report", "F6", fid, f"provenance 就绪：{_prov.name}"))
+        elif not gscript and origin != "generated":
             reports.append(("report", "F6", fid, "图无可追溯生成脚本"))
-        else:
+        elif gscript:
             gp = Path(base_dir) / gscript
             if not gp.exists():
                 reports.append(("report", "F6", fid, f"生成脚本不存在: {gscript}"))

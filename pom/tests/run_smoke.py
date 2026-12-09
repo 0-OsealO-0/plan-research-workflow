@@ -663,13 +663,42 @@ def t_pagination_rules(d):
     assert h2._p.pPr is None or h2._p.pPr.find(qn("w:keepNext")) is None, "关闭规则后仍加了 keepNext"
 
 
+def t_figkit(tmp):
+    script = tmp / "make_fig.py"
+    script.write_text(
+        "import matplotlib.pyplot as plt\n"
+        "plt.plot([0, 1], [0, 1])\n"
+        "plt.xlabel('x')\n"
+        "plt.savefig('f.png')\n", encoding="utf-8")
+    r = run(SCRIPTS / "figkit.py", "run", "--script", str(script))
+    if r.returncode == 2:
+        assert "pip install matplotlib" in (r.stdout + r.stderr), r.stderr
+        return
+    assert r.returncode == 0, r.stdout + r.stderr
+    prov = tmp / "f.png.provenance.json"
+    assert prov.exists(), "provenance 未生成"
+    assert "script_sha256" in prov.read_text(encoding="utf-8")
+
+
+def t_figcheck_provenance(tmp):
+    fig = tmp / "figs"
+    fig.mkdir()
+    (fig / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    (fig / "a.png.provenance.json").write_text('{"script": "make.py"}', encoding="utf-8")
+    (tmp / "paper.yaml").write_text(
+        "schema: pom-0.1\ntitle: t\nclaims: []\nresults: {}\n"
+        "figures:\n- id: F1\n  file: figs/a.png\n", encoding="utf-8")
+    r = run(SCRIPTS / "figcheck.py", str(tmp / "paper.yaml"), "--base", str(tmp))
+    assert "provenance" in r.stdout, r.stdout
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
         t_repro_init, t_start_draft, t_start_data, t_start_none,
-        t_render_tables, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score, t_pipeline_short_circuit, t_gate_explain, t_pagination_rules,
+        t_render_tables, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score, t_pipeline_short_circuit, t_gate_explain, t_pagination_rules, t_figkit, t_figcheck_provenance,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

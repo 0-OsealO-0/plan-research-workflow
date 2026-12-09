@@ -22,10 +22,12 @@ MAP = """\
   pom.py view|stats|receipt <paper.yaml>   看结构 / 统计 / 出回执
   pipeline.py <paper.yaml> --draft <稿.md> 一键跑全链路（含回执与报告）
   figcheck.py <paper.yaml> --base <目录>   图规范（矢量/DPI/图注）
+  figkit.py run --script figures/make_x.py 推荐作图：统一样式 + 自动 provenance
   simcheck.py <paper.yaml>                 仿真可复现（只报不拦）
   compliance.py <稿.md> --paper <paper.yaml>  投稿合规（highlights/CRediT/AI/双盲）
   tone-hint.py <稿.md>                     语言弱提示（不做门禁）
 
+作图走哪条路：figkit（脚本）/ 手工（Origin、COMSOL）/ AI 生图（须声明），见 pom/docs/figures.md
 卡住了：pom/docs/常见卡点.md（12 条：门禁/数字/引用/图/摘要/双盲/模板/WPS/编码/目录域）
 """
 
