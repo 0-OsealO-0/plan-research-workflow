@@ -200,11 +200,48 @@ def t_pipeline_report(d):
     assert (out / "language-report.md").exists(), "缺 language-report.md"
 
 
+
+def t_voice_anchor(d):
+    src = d / "corpus"
+    src.mkdir()
+    text = ("本文围绕柔性天线展开研究。实验采用三组对照，每组重复五次。结果表明，增益提升约百分之十二，"
+            "带宽保持在百分之八以上；损耗低于零点五 dB。进一步分析发现，弯折半径对谐振频率影响有限。"
+            "这一结果与已有报道一致，但样本量仍然偏小，后续需要更多工况验证。\n\n")
+    for i in range(3):
+        (src / f"p{i}.txt").write_text(text * 3, encoding="utf-8")
+    out = d / "voice.yaml"
+    r = run(SCRIPTS / "voice-anchor.py", "--src", src, "--out", out, "--label", "合成基线")
+    assert r.returncode == 0, r.stderr
+    data = __import__("yaml").safe_load(out.read_text(encoding="utf-8"))
+    assert data["language"] == "zh" and data["metrics"]["sentence_len"]["p50"] > 0, data
+    # 少于 3 篇应失败
+    (src / "p2.txt").unlink()
+    (src / "p1.txt").unlink()
+    r2 = run(SCRIPTS / "voice-anchor.py", "--src", src, "--out", d / "x.yaml")
+    assert r2.returncode == 1, r2.stdout
+
+
+def t_tone_report_anchor(d):
+    src = d / "corpus"
+    src.mkdir()
+    text = ("实验采用三组对照，每组重复五次。结果表明增益提升约百分之十二，带宽保持在百分之八以上。"
+            "损耗低于零点五 dB，与已有报道一致。弯折半径对谐振频率影响有限，后续需更多工况验证。\n\n")
+    for i in range(3):
+        (src / f"p{i}.txt").write_text(text * 2, encoding="utf-8")
+    yaml_path = d / "voice.yaml"
+    assert run(SCRIPTS / "voice-anchor.py", "--src", src, "--out", yaml_path).returncode == 0
+    draft = d / "draft.md"
+    draft.write_text("本文提出一种柔性天线设计。实测增益提升百分之十二。带宽保持在百分之八以上。", encoding="utf-8")
+    r = run(SCRIPTS / "tone-report.py", "--draft", draft, "--voice-yaml", yaml_path)
+    assert r.returncode == 0, r.stderr
+    assert "与领域基线对照" in r.stdout, r.stdout
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_doc_check,
-        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report,
+        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_tone_report_anchor,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

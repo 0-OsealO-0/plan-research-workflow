@@ -35,6 +35,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/simcheck.py` | 仿真六项检查 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
+| `scripts/voice-anchor.py` | 从论文正文提取声音基线 `voice.yaml`（句长分布/标点/用词密度） |
 | `scripts/numbers2results.py` | 正文数字候选抽取（`--out`） |
 | `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template`、`--title`、`--out`、`--force`）；`paper.type=course` 默认拦下，课程论文走 export_docx |
 | `scripts/ledger2yaml.py` | 账本→claims 片段 |

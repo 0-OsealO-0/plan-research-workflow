@@ -119,6 +119,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft", required=True)
     ap.add_argument("--voice", help="作者旧稿目录（.md/.txt），可选")
+    ap.add_argument("--voice-yaml", help="voice-anchor.py 产出的基线（同语言才对照）")
     ap.add_argument("--out", help="写 markdown 报告")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
@@ -134,7 +135,14 @@ def main(argv=None):
     stats = voice_stats([draft]) if not a.voice else voice_stats(
         [p for p in Path(a.voice).rglob("*") if p.suffix.lower() in {".md", ".txt"} and p.is_file()]
     )
-    report = {"draft": str(draft), "info": info, "hits": hits, "voice": stats}
+    anchor = None
+    if a.voice_yaml:
+        try:
+            import yaml
+            anchor = yaml.safe_load(Path(a.voice_yaml).read_text(encoding="utf-8"))
+        except Exception as exc:  # noqa: BLE001
+            print(f"W: 读不了 voice.yaml（{exc}）", file=sys.stderr)
+    report = {"draft": str(draft), "info": info, "hits": hits, "voice": stats, "anchor": anchor}
 
     if a.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -163,6 +171,24 @@ def main(argv=None):
                  f"逗号 {stats['comma_per_kilo']}/千字，「的」{stats['de_per_kilo']}/千字")
     if a.voice:
         lines.append(f"- 人类论文 CV 中位 {HUMAN_CV_P50}：CV 明显偏低说明句长过于整齐")
+    if anchor:
+        base = anchor.get("metrics", {})
+        sl = base.get("sentence_len", {})
+        anchor_lang = anchor.get("language", "zh")
+        if anchor_lang != "zh":
+            lines.append("")
+            lines.append(f"> 基线语言为 {anchor_lang}，与中文稿不可直接比句长；基线数值：句长中位 {sl.get('p50', 0)}、CV {sl.get('cv', 0)}、数字 {base.get('digit_per_kilo', 0)}/千字、逗号 {base.get('comma_per_kilo', 0)}/千字。")
+        else:
+            p50, cv = sl.get("p50", 0), sl.get("cv", 0)
+            lo, hi = sl.get("p10", 0), sl.get("p90", 0)
+            lines.append("")
+            lines.append("## 与领域基线对照（" + str(anchor.get("label") or "基线") + "）")
+            lines.append(f"- 句长：本稿中位 {stats['sentence_p50']} vs 基线 {p50}（p10–p90 {lo}–{hi}）")
+            lines.append(f"- 句长 CV：本稿 {stats['sentence_cv']} vs 基线 {cv}（偏低=句长过于整齐）")
+            lines.append(f"- 数字密度：本稿 {info['per_kilo']}/千字 vs 基线 {base.get('digit_per_kilo', 0)}/千字")
+            lines.append(f"- 逗号：本稿 {stats['comma_per_kilo']}/千字 vs 基线 {base.get('comma_per_kilo', 0)}/千字")
+            lines.append("")
+            lines.append("> 基线带样本量小，越界不等于错，只当修改方向的参考。")
     lines.append("")
     lines.append("> 这些指标只用于定位，不用于判定「是否 AI 写」。长度匹配后的 AUC 已在 T11 实测为随机水平，"
                  "任何「AI 味分数」都不该进阻断门。")
