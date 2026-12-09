@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """按 template.yaml 把 draft.md 渲染成 .docx（学校论文模板 / 用户上传模板）。
 
@@ -14,6 +14,7 @@
 import argparse
 import copy
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -68,6 +69,7 @@ def body_blocks(doc):
 
 def copy_region(dst, src, start_pat, end_pat):
     """把 src 里从 start_pat 命中段到 end_pat 命中段之前的内容复制进 dst。"""
+    from docx.oxml.ns import qn
     blocks = body_blocks(src)
     started, copied = False, 0
     just_started = False
@@ -95,24 +97,47 @@ def copy_region(dst, src, start_pat, end_pat):
                 nr.font.bold = r.font.bold
                 nr.font.name = r.font.name
         else:
-            dst.element.body.append(copy.deepcopy(obj._tbl))
+            # 直接深拷 base.docx 的 w:tbl 会让 Word 报「文件已损坏」（跨文档的 tblPr/网格/合并信息不兼容），
+            # 改为按行重建：只保文字，保证结构干净。
+            rows = obj._tbl.findall(qn("w:tr"))
+            ncols = max((len(r.findall(qn("w:tc"))) for r in rows), default=0)
+            if rows and ncols:
+                newt = dst.add_table(rows=len(rows), cols=ncols)
+                for i, r in enumerate(rows):
+                    for j, tc in enumerate(r.findall(qn("w:tc"))):
+                        if j < ncols:
+                            newt.cell(i, j).text = "".join(tc.itertext()).strip()
         copied += 1
     return copied
 
 
 def add_toc(doc, levels="1-3"):
+    """插入 Word 复合域目录（fldChar begin/instrText/separate/end），Word 打开后可一键更新。"""
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
+
     par = doc.add_paragraph()
-    run = par.add_run()
-    fld = OxmlElement("w:fldSimple")
-    fld.set(qn("w:instr"), f' TOC \\o "{levels}" \\h \\z \\u ')
+
+    def _run(child, text=None, attr=None):
+        r = OxmlElement("w:r")
+        el = OxmlElement(child)
+        if attr is not None:
+            el.set(qn("w:fldCharType"), attr)
+        elif text is not None:
+            el.set(qn("xml:space"), "preserve")
+            el.text = text
+        r.append(el)
+        par._p.append(r)
+
+    _run("w:fldChar", attr="begin")
+    _run("w:instrText", text=f' TOC \\o "{levels}" \\h \\z \\u ')
+    _run("w:fldChar", attr="separate")
     r = OxmlElement("w:r")
     t = OxmlElement("w:t")
     t.text = "（右键 → 更新域 生成目录）"
     r.append(t)
-    fld.append(r)
-    par._p.append(fld)
+    par._p.append(r)
+    _run("w:fldChar", attr="end")
 
 
 def add_page_number_footer(section):
@@ -133,6 +158,15 @@ def add_page_number_footer(section):
             el.set(qn("xml:space"), "preserve")
             el.text = text
         run._r.append(el)
+
+
+CAPTION_RE = re.compile(r"(图|表)\s*(\d+)\s*[-–—]\s*(\d+)")
+
+
+
+def norm_caption(text):
+    """统一图/表编号空格：图1-2 / 图 1—2 → 图 1-2。"""
+    return CAPTION_RE.sub(lambda m: f"{m.group(1)} {m.group(2)}-{m.group(3)}", text)
 
 
 def set_run_font(run, latin, east_asia, size_pt, bold):
@@ -227,6 +261,9 @@ def main(argv=None):
     ap.add_argument("--keywords", default=None,
                     help="源稿缺「关键词」行时，渲染时补这一行（如 \"a；b；c\"）")
     ap.add_argument("--drop-extra", action="store_true", help="按模板 rules.allowed_extra_sections 剥离额外一级节")
+    ap.add_argument("--no-normalize-captions", action="store_true", help="不统一图/表编号空格（默认统一为「图 1-1」）")
+    ap.add_argument("--update-toc", action="store_true", help="渲染后用 Word COM 更新目录与域（需已安装 Word）")
+    ap.add_argument("--skip-toc", action="store_true", help="不插目录域（调试用）")
     a = ap.parse_args(argv)
 
     try:
@@ -465,13 +502,15 @@ def main(argv=None):
                 r = par.add_run(text)
                 set_run_font(r, sp.get("latin"), sp.get("east_asia"), sp.get("size_pt"), sp.get("bold"))
                 set_para(par, sp)
-                add_toc(doc)
+                if not a.skip_toc:
+                    add_toc(doc)
                 in_toc = True
                 continue
             in_toc = False
             if pending_toc and level == 1 and not re.match(r"^(摘\s*要|ABSTRACT)$", text, re.I):
                 add_h1_block("目录")
-                add_toc(doc)
+                if not a.skip_toc:
+                    add_toc(doc)
                 doc.add_page_break()
                 pending_toc = False
             if pending_refs and level == 1 and re.match(r"^附\s*录", text):
@@ -493,6 +532,16 @@ def main(argv=None):
                 _i += 1
             add_md_table(block, body_spec)
             lines += 1
+            if _i < len(raw_lines) and re.match(r"^\s*注\s*[:：]", raw_lines[_i]):
+                note = raw_lines[_i].strip()
+                _i += 1
+                npar = doc.add_paragraph(style="Normal")
+                nr = npar.add_run(note if a.no_normalize_captions else norm_caption(note))
+                set_run_font(nr, body_spec.get("latin"), body_spec.get("east_asia"), 9.0, None)
+                npar.paragraph_format.first_line_indent = Pt(0)
+                npar.paragraph_format.space_before = Pt(0)
+                npar.alignment = 0
+                lines += 1
             continue
         mi = re.match(r"^!\[[^\]]*\]\(([^)]+)\)\s*$", line.strip())
         if mi:
@@ -508,7 +557,8 @@ def main(argv=None):
                 print(f"[WARN] 图缺失，跳过：{img}", file=sys.stderr)
             continue
         par = doc.add_paragraph(style="Normal")
-        r = par.add_run(md_strip(line.strip()))
+        text = md_strip(line.strip())
+        r = par.add_run(text if a.no_normalize_captions else norm_caption(text))
         set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
         set_para(par, body_spec)
         lines += 1
@@ -524,6 +574,12 @@ def main(argv=None):
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
+    if a.update_toc:
+        script = Path(__file__).with_name("update_toc.ps1")
+        r = subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                            "-File", str(script), "-Doc", str(out)],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        print("[toc] " + ((r.stdout or r.stderr).strip()[-200:] or f"exit {r.returncode}"))
     if a.drop_extra:
         allowed = set(((t.get("rules") or {}).get("allowed_extra_sections") or []))
         n = drop_extra_sections(str(out), allowed)
@@ -532,11 +588,15 @@ def main(argv=None):
     print(f"       标题角色：{[r for r in ROLE_TO_STYLE if r in styles]}")
     if not base_path.exists():
         print("[WARN] 无 base.docx：声明/授权/AI 表未复制，需用户补")
-    print("[NOTE] 目录是 Word 域，打开后右键「更新域」；页码已加在页脚")
+    if a.update_toc:
+        print("[NOTE] 目录已由 Word 生成（含页码），打开即为成品；页码在页脚")
+    else:
+        print("[NOTE] 目录是 Word 域，打开后右键「更新域」，或渲染时加 --update-toc 自动生成")
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
