@@ -20,9 +20,13 @@ MAP = """\
 常用命令（都在 pom/scripts/）：
   gate.py <paper.yaml> --draft <稿.md>     门禁 I1–I4，退出码 1 = 有硬伤
   pom.py view|stats|receipt <paper.yaml>   看结构 / 统计 / 出回执
+  pipeline.py <paper.yaml> --draft <稿.md> 一键跑全链路（含回执与报告）
   figcheck.py <paper.yaml> --base <目录>   图规范（矢量/DPI/图注）
   simcheck.py <paper.yaml>                 仿真可复现（只报不拦）
+  compliance.py <稿.md> --paper <paper.yaml>  投稿合规（highlights/CRediT/AI/双盲）
   tone-hint.py <稿.md>                     语言弱提示（不做门禁）
+
+卡住了：pom/docs/常见卡点.md（12 条：门禁/数字/引用/图/摘要/双盲/模板/WPS/编码/目录域）
 """
 
 
@@ -108,3 +112,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
