@@ -17,6 +17,25 @@ HERE = Path(__file__).resolve().parent
 PY = sys.executable
 DEFAULT_DRAFT_NAMES = ["draft_v3_seu.md", "draft.md", "content.md", "正文.md"]
 
+# 责任分级：机器担保 / 需人复核 / 只能作者签字
+STEP_CLASS = {
+    "schema": ("inspection", "结构与字段完整性，机器可验"),
+    "gate(I1–I4)": ("inspection", "主张-证据、数字、引用核验状态，机器可验"),
+    "scan-numbers": ("inspection", "草稿数字与 results 的一致性，机器可验"),
+    "numbers2results": ("attestation", "从正文抽出候选数字，需你确认归属"),
+    "figcheck": ("inspection", "图文件、图源脚本、编号绑定，机器可验"),
+    "simcheck": ("inspection", "仿真参数是否写全、是否注明来源，机器可验"),
+    "compliance": ("attestation", "模板要求的存在性检查；声明内容真假需你负责"),
+    "tone-hint": ("attestation", "句式为模型建议，非判定"),
+    "tone-report": ("attestation", "语言报告供参考，不作门禁"),
+    "receipt": ("inspection", "回执与 runlog 追加，机器可验"),
+}
+CLASS_DOC = [
+    ("inspection", "机器可验", "通过即表示结构完整；不表示内容正确"),
+    ("attestation", "需你复核", "机器只能查「有没有」，内容真假要你自己判断"),
+    ("user-attest", "需你签字", "引文是否支持断言、图源、数据可用性、查重、AI 声明——门禁不作担保"),
+]
+
 
 def run(argv):
     p = subprocess.run([PY, *argv], capture_output=True, text=True,
@@ -99,8 +118,12 @@ def main():
           f"- 结论：**{verdict}**（{blocks} 项阻断）", ""]
     for r in results:
         tag = "block" if (r["blocking"] and r["code"] != 0) else ("info" if r["code"] == 0 else "report")
-        md += [f"## {r['name']}（exit={r['code']}, {tag}）", "", "```", r["text"].rstrip(), "```", ""]
-    md += ["## 这些检查管不到的事", "",
+        cls, why = STEP_CLASS.get(r["name"], ("inspection", "机器可验"))
+        md += [f"## {r['name']}（exit={r['code']}, {tag}）· [{cls}]", "", f"> {why}", "", "```", r["text"].rstrip(), "```", ""]
+    md += ["## 责任分级（谁签字）", ""]
+    for cls, title, desc in CLASS_DOC:
+        md += [f"- **[{cls}] {title}**：{desc}"]
+    md += ["", "## 这些检查管不到的事", "",
            "- 正文断言是否真被引文支持（I4 只查文献是否核验过，不查 support 对不对）",
            "- 仿真参数是否符合物理（只查有没有写、有没有说来源）",
            "- 图是否由脚本真实生成（只查能不能追到脚本，不检查内容一致性）",

@@ -8,6 +8,16 @@ python pom/scripts/pom.py migrate --ledger <主张账本.md> --citations <citati
 python pom/scripts/pipeline.py paper.yaml --draft <稿.md>   # schema→gate→数字→图→仿真→提示→回执→报告
 ```
 
+## 一句话安装
+
+把下面这句发给任意 agent（Claude Code / Codex / Cursor / DSH），它会自己 clone、跑验收：
+
+```
+请安装 plan-research-workflow：git clone https://github.com/0-OsealO-0/plan-research-workflow.git ~/.skills-manager/skills/plan-research-workflow，然后跑 python pom/scripts/acceptance.py，最后一行是 acceptance: PASS 才算装好。
+```
+
+装完先体检一篇旧稿：`python pom/scripts/help.py --dir <稿件目录>`。
+
 ## 一条命令验收
 
 ```bash
