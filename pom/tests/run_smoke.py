@@ -237,11 +237,31 @@ def t_tone_report_anchor(d):
     assert "与领域基线对照" in r.stdout, r.stdout
 
 
+
+def t_pdf2txt(d):
+    try:
+        import pymupdf
+    except ImportError:
+        import fitz as pymupdf  # type: ignore
+    pdf = d / "a.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "This paper reports a flexible antenna. Gain is 12 dBi at 28 GHz.")
+    doc.save(pdf)
+    doc.close()
+    r = run(SCRIPTS / "pdf2txt.py", "--src", d, "--out", d / "txt", "--min-chars", "10")
+    assert r.returncode == 0, r.stderr
+    txt = (d / "txt" / "a.txt").read_text(encoding="utf-8")
+    assert "flexible antenna" in txt, txt
+    r2 = run(SCRIPTS / "pdf2txt.py", "--src", d / "nope", "--out", d / "x")
+    assert r2.returncode == 1
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_doc_check,
-        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_tone_report_anchor,
+        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_tone_report_anchor, t_pdf2txt,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
