@@ -182,3 +182,21 @@ voice:
 - 1.0：`simulation` 四模板定稿（当前已有提示级模板，未定稿）。
 
 
+## 图源与分页规则（通用，不绑单篇稿子）
+
+**图源**：`figures[].origin` 取 `script`（默认）/ `manual` / `generated`。
+`generated` 指 AI 或第三方生成的概念图，必须同时给 `ai_note`（一句声明，如「AI 生成示意图，非实测」）；
+渲染器会在该图下自动追加一句声明（`rules.declare_generated_figures`，默认开），
+`figcheck` 对这类图不再要求「脚本 + 数据」，但没有 `ai_note` 会 block。
+
+**分页**：`template.rules.pagination` 控制 `render_docx` 的通用分页规则，默认全开：
+
+| 键 | 作用 |
+|---|---|
+| `keep_headings` | 标题段 `keepNext + keepLines`，标题不落在页底 |
+| `keep_figures` | 图片段 `keepNext`、图注/表注段 `keepLines`，图与图注不拆页 |
+| `table_rows` | 表格每行 `cantSplit`，行内不断开 |
+| `repeat_table_header` | 首行 `tblHeader`，跨页重复表头 |
+| `widow_control` | 正文 `Normal` 加寡行控制 |
+
+任一模板可写 `pagination: {table_rows: false}` 关掉单项；不写即按默认。

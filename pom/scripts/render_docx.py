@@ -516,11 +516,13 @@ def _fill_cover(doc, title, spec, meta):
             break
 
 
-def _fix_pagination(doc):
-    """分页整洁：标题不落页底、图与图注同页、表格行不跨页、表头跨页重复。"""
+def _fix_pagination(doc, rules=None):
+    """分页整洁（可用 template.rules.pagination 关闭单项）：
+    标题不落页底、图与图注同页、表格行不跨页、表头跨页重复、寡行控制。"""
     import re as _re
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
+    pg = (rules or {}).get("pagination") or {}
 
     def _flag(pPr, tag):
         if pPr.find(qn(tag)) is not None:
@@ -530,34 +532,35 @@ def _fix_pagination(doc):
         pos = list(pPr).index(anchor) + 1 if anchor is not None else 0
         pPr.insert(pos, el)
 
-    for p in doc.paragraphs:
-        name = (p.style.name or "").lower()
-        pPr = p._p.get_or_add_pPr()
-        if name.startswith("heading"):
-            _flag(pPr, "w:keepNext")
-            _flag(pPr, "w:keepLines")
-        if p._p.findall(".//" + qn("w:drawing")):
-            _flag(pPr, "w:keepNext")          # 图与图注同页
-        if _re.match(r"^\s*(图|表)\s*\d+-\d+", p.text or ""):
-            _flag(pPr, "w:keepLines")
+    if pg.get("keep_headings", True) or pg.get("keep_figures", True):
+        for p in doc.paragraphs:
+            name = (p.style.name or "").lower()
+            pPr = p._p.get_or_add_pPr()
+            if pg.get("keep_headings", True) and name.startswith("heading"):
+                _flag(pPr, "w:keepNext")
+                _flag(pPr, "w:keepLines")
+            if pg.get("keep_figures", True) and p._p.findall(".//" + qn("w:drawing")):
+                _flag(pPr, "w:keepNext")          # 图与图注同页
+            if pg.get("keep_figures", True) and _re.match(r"^\s*(图|表)\s*\d+-\d+", p.text or ""):
+                _flag(pPr, "w:keepLines")
 
-    for tbl in doc.tables:
-        for i, row in enumerate(tbl.rows):
-            trPr = row._tr.get_or_add_trPr()
-            cant = OxmlElement("w:cantSplit")
-            tbl_h = OxmlElement("w:tblHeader")
-            if trPr.find(qn("w:cantSplit")) is None:
-                trPr.insert(0, cant)
-            if i == 0 and trPr.find(qn("w:tblHeader")) is None:
-                trPr.insert(1, tbl_h)
+    if pg.get("table_rows", True):
+        for tbl in doc.tables:
+            for i, row in enumerate(tbl.rows):
+                trPr = row._tr.get_or_add_trPr()
+                if trPr.find(qn("w:cantSplit")) is None:
+                    trPr.insert(0, OxmlElement("w:cantSplit"))
+                if pg.get("repeat_table_header", True) and i == 0 \
+                        and trPr.find(qn("w:tblHeader")) is None:
+                    trPr.insert(1, OxmlElement("w:tblHeader"))
 
-    try:
-        norm = doc.styles["Normal"].element.get_or_add_pPr()
-        if norm.find(qn("w:widowControl")) is None:
-            norm.insert(0, OxmlElement("w:widowControl"))
-    except KeyError:
-        pass
-
+    if pg.get("widow_control", True):
+        try:
+            norm = doc.styles["Normal"].element.get_or_add_pPr()
+            if norm.find(qn("w:widowControl")) is None:
+                norm.insert(0, OxmlElement("w:widowControl"))
+        except KeyError:
+            pass
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
@@ -606,6 +609,11 @@ def main(argv=None):
         print(f"E: 找不到 {draft}", file=sys.stderr)
         return 2
     paper = load_yaml(Path(a.paper)) if a.paper else {}
+    _fig_origin = {}
+    for _f in (paper.get("figures") or []):
+        _fp = str(_f.get("file") or _f.get("path") or "")
+        if _fp:
+            _fig_origin[Path(_fp).name] = _f.get("origin")
     meta = (paper.get("paper") or {}) if paper else {}
     draft_text = draft.read_text(encoding="utf-8-sig")
     if a.drop_extra:
@@ -898,6 +906,11 @@ def main(argv=None):
             if img.exists():
                 wmm = float(((t.get("rules") or {}).get("figure_width_mm")) or 140)
                 doc.add_picture(str(img), width=Mm(wmm))
+                if _fig_origin.get(img.name) == "generated" and rules.get("declare_generated_figures", True):
+                    _note = doc.add_paragraph(style="Normal")
+                    _nr = _note.add_run("注：本图为 AI 生成示意图，非实测数据。")
+                    set_run_font(_nr, body_spec.get("latin"), body_spec.get("east_asia"), 9.0, None)
+                    _note.paragraph_format.first_line_indent = Pt(0)
                 lines += 1
             else:
                 print(f"[WARN] 图缺失，跳过：{img}", file=sys.stderr)
@@ -948,7 +961,7 @@ def main(argv=None):
 
     if not anchored:
         add_page_number_footer(sec)
-    _fix_pagination(doc)
+    _fix_pagination(doc, rules)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
@@ -982,6 +995,9 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+
 
 
 

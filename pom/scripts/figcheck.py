@@ -209,8 +209,16 @@ def check(pom_path, base_dir, strict=False):
         elif cc not in claim_ids:
             blocks.append(("block", "F5", fid, f"caption_claim={cc} 不存在"))
         gen = f.get("generator") or {}
+        origin = str(f.get("origin") or "script").strip()
+        if origin == "generated":
+            note = str(f.get("ai_note") or "").strip()
+            if not note:
+                blocks.append(("block", "F6", fid, "AI 生成图缺 ai_note 声明（写进图注或附录）"))
+            else:
+                reports.append(("report", "F6", fid, f"AI 生成图，声明：{note}"))
+            gen = {}
         gscript = (gen.get("script") or "").strip()
-        if not gscript:
+        if not gscript and origin != "generated":
             reports.append(("report", "F6", fid, "图无可追溯生成脚本"))
         else:
             gp = Path(base_dir) / gscript
