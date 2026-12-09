@@ -2,6 +2,11 @@
 
 ## Unreleased — pom 子包并入（v0.1 原型）
 
+
+- `render_docx.py --drop-extra`：按模板 `rules.allowed_extra_sections` 剥离白名单外一级节；`template_check.py --strict` 报警；一稿两出（校内版/期刊版）。
+- 
+ules.allowed_extra_sections 剥离白名单外一级节；	emplate_check.py --strict 报警；一稿两出（校内版/期刊版）。
+
 - 新增 `pom/`：论文对象模型原型。`paper.yaml` 收敛主张/贡献/数字/图/仿真/引用；`pom.py migrate|schema|view|receipt`、`gate.py`（I1–I4）、`pipeline.py`（一条命令全跑）、`figcheck.py`、`simcheck.py`、`tone-hint.py`、`numbers2results.py`、`ledger2yaml.py`、`doctor.py`、`help.py`。
 - 验收：`pom/scripts/acceptance.py`（冒烟 13 + 基准 11 + 合成 good/bad 用例 7/7）；`pom/tests/run_smoke.py` 自包含，不依赖 pytest、不碰真实稿。
 - 兼容：`simcheck.py` 接受 `- COMSOL` 与 `solver: COMSOL` 简写；`scripts/` 既有命令与行为未改。
@@ -84,3 +89,4 @@
 
 - 11 个确定性脚本（preflight / status / check / verify_refs / usage_report / export_docx / search_meta / opac_search / import_refs / lint_docs / _runtime）。
 - execute / plan 两种模式，一次批准、一步一报；三本账（state.json、runlog.md、citations.csv）+ 三道门（preflight、check.py、usage_report）。
+
