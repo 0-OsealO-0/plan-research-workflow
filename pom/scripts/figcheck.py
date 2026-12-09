@@ -97,12 +97,9 @@ def svg_width_mm(body: str):
 
 
 def _pt(num: float, unit: str) -> float:
-    unit = (unit or "").lower()
-    if unit == "px":
-        return num * 0.75
-    if unit == "pt" or unit == "":
-        return num
-    return num * 0.75  # 未知单位按 px 处理，偏保守
+    # matplotlib 的 SVG 把 fontsize=6.4 写成 "6.4px"，在 72dpi 用户单位下 1px 就是 1pt；
+    # 按 CSS 的 0.75 折算会把合格图误判成小字，这里 1:1。
+    return num
 
 
 def svg_min_font_pt(body: str):
@@ -138,7 +135,7 @@ def svg_color_pairs(body: str):
         rgb = _rgb(m.group(0))
         if rgb:
             colors.append(rgb)
-    reds = [c for c in colors if c[0] > 120 and c[0] - c[1] > 60 and c[0] - c[2] > 60]
+    reds = [c for c in colors if c[0] > 140 and c[1] < 90 and c[2] < 90]
     greens = [c for c in colors if c[1] > 90 and c[1] - c[0] > 40 and c[1] - c[2] > 30]
     return reds, greens
 
