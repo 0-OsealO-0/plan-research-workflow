@@ -17,6 +17,10 @@ python pom/tests/run_smoke.py             # 冒烟 13 条
 python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实现是否一致
 ```
 
+## 模板（templates/）
+
+学校学位论文与中文期刊 Word 模板：`template_import.py` 抽取 → `render_docx.py` 渲染 → `template_check.py` 校验；国际期刊走 `export_tex.py`。详见 `templates/README.md`。`base.docx` 是用户模板副本，不进仓库。
+
 ## 目录
 
 | 路径 | 内容 |
@@ -37,6 +41,9 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
+| `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
+| `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号） |
+| `scripts/template_check.py` | 校验成稿符合模板规格（页面/样式/关键词/章节） |
 | `fixtures/good`、`fixtures/bad` | 合成回归：好稿 0 block，坏稿必须拦到 C1/C2/K1/R1 与未核验引用 |
 | `fixtures/migrate` | 合成旧资产样例（账本 + citations.csv + 稿），用于迁移与走查测试 |
 | `tests/run_smoke.py` | 自包含冒烟，不依赖 pytest、不碰真实稿 |
