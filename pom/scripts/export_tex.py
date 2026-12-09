@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """export_tex.py — citations.csv → refs.bib + 可编译 LaTeX 骨架（最小版）。
 
 用法:
@@ -149,6 +149,28 @@ def build_tex(rows, draft, template, title=""):
 \bibliography{refs}
 \end{document}
 """
+    elif template == "zh":
+        head = r"""\documentclass[UTF8,zihao=-4]{ctexart}
+% 需要中文 LaTeX 环境：ctex 宏包 + gbt7714 参考文献样式（TeX Live / MiKTeX 自带 ctex，gbt7714 需另装）
+\usepackage{geometry}
+\geometry{a4paper,left=3.15cm,right=3.15cm,top=3.8cm,bottom=4.3cm}
+\usepackage{graphicx,booktabs,amsmath,caption,hyperref,url}
+\captionsetup{font=small}
+\title{__TITLE__}
+% TODO: 作者、单位、通信作者（中文期刊多为双栏，先用单栏骨架再按刊改 \twocolumn）
+\author{}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+%% TODO: 中文摘要（一般 200–300 字，无引用、无缩写首次未展开）
+\end{abstract}
+\noindent\textbf{关键词：}%% TODO: 3–5 个关键词，分号隔开
+"""
+        tail = r"""\bibliographystyle{gbt7714-numerical}
+\bibliography{refs}
+\end{document}
+"""
     else:
         head = r"""\documentclass[journal]{IEEEtran}
 \usepackage{graphicx,booktabs,amsmath,hyperref,url}
@@ -175,7 +197,7 @@ def main(argv=None):
     ap.add_argument("--citations", default="")
     ap.add_argument("--draft", default="")
     ap.add_argument("--pom", default="")
-    ap.add_argument("--template", choices=["ieee", "elsevier"], default="ieee")
+    ap.add_argument("--template", choices=["ieee", "elsevier", "zh"], default="ieee")
     ap.add_argument("--title", default="")
     ap.add_argument("--force", action="store_true", help="课程论文也强行导出 LaTeX")
     ap.add_argument("--out", required=True)

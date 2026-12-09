@@ -83,11 +83,23 @@ def check(pom_path, base_dir):
         if not (f.get("caption") or "").strip():
             blocks.append(("block", "F4", fid, "缺 caption"))
         cc = f.get("caption_claim")
-        if cc and cc not in claim_ids:
+        if not cc:
+            reports.append(("report", "F5", fid, "图未绑定主张（caption_claim 为空）"))
+        elif cc not in claim_ids:
             blocks.append(("block", "F5", fid, f"caption_claim={cc} 不存在"))
         gen = f.get("generator") or {}
-        if not (gen.get("script") or "").strip():
+        gscript = (gen.get("script") or "").strip()
+        if not gscript:
             reports.append(("report", "F6", fid, "图无可追溯生成脚本"))
+        else:
+            gp = Path(base_dir) / gscript
+            if not gp.exists():
+                reports.append(("report", "F6", fid, f"生成脚本不存在: {gscript}"))
+            else:
+                body = gp.read_text(encoding="utf-8", errors="ignore")
+                stem = Path(file_).stem
+                if stem not in body and Path(file_).name not in body:
+                    reports.append(("report", "F6", fid, f"脚本未引用该图文件名: {gscript}"))
     return blocks, reports
 
 

@@ -124,24 +124,28 @@ def main(argv=None):
     else:
         check("关键词个数", False, "没找到「关键词」行")
 
-    if kind == "journal" and rules.get("abstract_range"):
-        ab = next((x for x in lines if re.match(r"^摘\s*要", x)), None)
-        lo_a, hi_a = rules["abstract_range"]
-        if ab:
-            abody = re.sub(r"^摘\s*要\s*[:：]?", "", ab)
-            n = len(re.findall(r"[\u4e00-\u9fff]", abody))
+    if kind == "journal" and (rules.get("abstract_range") or rules.get("abstract_max_chars")):
+        pairs = [(p.text.strip(), p.style.name or "") for p in doc.paragraphs if p.text.strip()]
+        body = ""
+        for i, (txt, st) in enumerate(pairs):
+            m = re.match(r"^摘\s*要\s*(?:[:：]\s*)?(.*)$", txt)
+            if not m:
+                continue
+            body = m.group(1)
+            for txt2, st2 in pairs[i + 1:]:
+                if st2.startswith("Heading") or re.match(r"^(关\s*键\s*词|ABSTRACT|中图分类号|文献标志码)", txt2):
+                    break
+                body += txt2
+            break
+        n = len(re.findall(r"[\u4e00-\u9fff]", body))
+        if not body:
+            check("中文摘要字数", False, "没找到摘要段")
+        elif rules.get("abstract_range"):
+            lo_a, hi_a = rules["abstract_range"]
             check("中文摘要字数", lo_a <= n <= hi_a, f"{n} 字（要求 {lo_a}–{hi_a}）")
         else:
-            check("中文摘要字数", False, "没找到摘要段")
-    elif kind == "journal" and rules.get("abstract_max_chars"):
-        ab = next((x for x in lines if re.match(r"^摘\s*要", x)), None)
-        cap = rules["abstract_max_chars"]
-        if ab:
-            abody = re.sub(r"^摘\s*要\s*[:：]?", "", ab)
-            n = len(re.findall(r"[\u4e00-\u9fff]", abody))
+            cap = rules["abstract_max_chars"]
             check("中文摘要字数", n <= cap, f"{n} 字（上限 {cap}）")
-        else:
-            check("中文摘要字数", False, "没找到摘要段")
 
     # 只在「短段落」里认章节标题，避免声明正文里出现的「致谢」等词误命中
     wr = rules.get("words_range")

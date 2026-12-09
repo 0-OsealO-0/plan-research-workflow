@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """按 template.yaml 把 draft.md 渲染成 .docx（学校论文模板 / 用户上传模板）。
 
@@ -190,7 +190,7 @@ def main(argv=None):
     ap.add_argument("--paper")
     ap.add_argument("--citations", help="citations.csv；有则据此生成参考文献，不编造")
     ap.add_argument("--title", help="封面题名；缺省用 paper.yaml 的 title，再缺省用稿件首行小标题")
-    ap.add_argument("--cover", type=int, default=1, choices=[0, 1])
+    ap.add_argument("--cover", type=int, default=None, choices=[0, 1])
     a = ap.parse_args(argv)
 
     try:
@@ -222,6 +222,8 @@ def main(argv=None):
     meta = (paper.get("paper") or {}) if paper else {}
     draft_text = draft.read_text(encoding="utf-8-sig")
     sections = t.get("sections") or []
+    rules = t.get("rules") or {}
+    want_cover = a.cover if a.cover is not None else (1 if rules.get("cover", True) else 0)
     has_toc_src = bool(re.search(r"^#{1,3}\s*目\s{2,}录\s*$", draft_text, re.M))
     has_refs_src = bool(re.search(r"^#{1,3}\s*参考文献\s*$", draft_text, re.M))
     need_toc = ("toc" in sections or bool((t.get("rules") or {}).get("toc"))) and not has_toc_src
@@ -294,7 +296,7 @@ def main(argv=None):
         cover_title = "（题名待填）"
         print("[WARN] 封面题名缺失：请用 --title 或 paper.yaml 的 title", file=sys.stderr)
 
-    if a.cover:
+    if want_cover:
         for text, size, bold, center in (
             ("东南大学", 26, True, True),
             ("毕业设计（论文）", 22, True, True),

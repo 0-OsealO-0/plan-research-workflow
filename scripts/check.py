@@ -37,7 +37,7 @@ REF_WORDS = re.compile(r"见|展示|所示|如(图|表)|下表|上图")
 HEADING = re.compile(r"^[ \t]{0,3}#{1,6}[ \t]*(.+?)[ \t]*$", re.MULTILINE)
 CJK = re.compile(r"[\u4e00-\u9fff]")
 WORD = re.compile(r"[A-Za-z][A-Za-z'\-]*")
-EM_DASH = re.compile(r"[—–]{1,2}")
+EM_DASH = re.compile(r"—")
 
 DOI = re.compile(r"10\.\d{4,9}/[^\s,，;；]+")
 URL = re.compile(r"https?://[^\s，。;；]+")
@@ -92,6 +92,7 @@ SECTIONS = {
     "proposal": ["问题|Question", "方法|方案|Method", "计划|时间|Timeline", "预期|成果|Outcome"],
     "thesis": ["摘要|Abstract", "引言|绪论|Introduction", "结论|Conclusion", "参考文献|References"],
     "generic": [],
+    "seu": ["摘要", "目录", "参考文献"],
 }
 
 
@@ -451,10 +452,15 @@ def check(path, ftype, min_words, max_words, citations_csv):
     if dashes > 3:
         warn.append("[tone] 破折号 %d 处，检查是否当连接词使用" % dashes)
 
-    have = headings(body)
+    have = [re.sub(r"[\s\u3000]+", "", h).lower() for h in headings(body)]
+    flat = re.sub(r"[\s\u3000]+", "", body).lower()
     for group in SECTIONS.get(ftype, []):
-        alts = [a.strip() for a in group.split("|")]
-        if not any(any(a.lower() in h.lower() for a in alts) for h in have):
+        alts = [re.sub(r"[\s\u3000]+", "", a).lower() for a in group.split("|")]
+        if ftype == "seu":
+            if not any(a and a in flat for a in alts):
+                crit.append("[section] 缺少章节：%s" % group)
+            continue
+        if not any(any(a and a in h for a in alts) for h in have):
             crit.append("[section] 缺少章节：%s" % group)
 
     words = count_words(body)

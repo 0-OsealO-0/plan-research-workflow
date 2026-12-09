@@ -462,6 +462,8 @@ python scripts/check.py 提交版.docx --type course --citations-csv citations.c
 - 中文期刊稿**不要**走 `export_tex.py`：`paper.type=course` 会被拦，其他类型不会自动拦，靠人守。
 - 拿不到期刊模板时（下载中心要登录等），**不许照印象编版式**；要么请作者提供，要么按「模板待取」记录并只做内容门禁。
 - 已有内置模板：`pom/templates/seu-thesis-2025`（学位论文）、`aas`（自动化学报）、`jme`（机械工程学报）；`templates/README.md` 记录来源与抽取局限。
+- 期刊模板与学位模板的差异：期刊无封面/目录（`aas`/`jme` 的 `rules.cover`、`rules.toc` 为 false，`render_docx.py` 读 rules 决定加不加）；`aes`（电子学报）/`jsc`（计算机学报）目前只有二手规格、无 Word 底版，`template_check.py` 只能查关键词/双栏/盲评等声明项。
+- LaTeX 出口：`export_tex.py --template ieee|elsevier|zh`；`zh` 用 `ctexart` + `gbt7714-numerical`，本机无 TeX 工具链时只保证结构正确、不保证可编译。
 
 ## Resource Timing Rules
 
@@ -645,3 +647,4 @@ python pom/scripts/acceptance.py    # 一键验收：冒烟 14 条 + 基准 12 �
 ```
 
 现状：`pom/tests/run_smoke.py` 14/14、`pom/scripts/bench.py` 12 项 env_errors=0、`acceptance.py` 7/7 通过。`export_tex.py` 只出骨架与 `.bib`，不迁正文；本机无 LaTeX，未做真实编译验证。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。
+
