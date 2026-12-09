@@ -257,11 +257,44 @@ def t_pdf2txt(d):
     assert r2.returncode == 1
 
 
+
+def t_render_docx(d):
+    root = SCRIPTS.parent
+    tpl = root / "templates" / "seu-thesis-2025"
+    if not (tpl / "base.docx").exists():
+        return
+    draft = d / "draft.md"
+    draft.write_text(
+        "# 摘\u3000要\n\n摘要正文：低空经济与无人客舱。\n\n"
+        "**关键词**：无人客舱；环境叙事；信任设计；低空经济；城市空中交通\n\n"
+        "# ABSTRACT\n\nEnglish abstract body.\n\n"
+        "**KEY WORDS**: cabin; trust; design; low-altitude; UAM\n\n"
+        "# 第一章 引言\n\n正文第一段，带一个数字 12 与中文标点。\n\n"
+        "# 附录A 说明\n\n附录内容。\n",
+        encoding="utf-8",
+    )
+    csv = d / "c.csv"
+    csv.write_text(
+        "id,authors,year,title,venue,doi_or_url,page,type,volume_issue\n"
+        "1,Jiang Y; et al.,2025,ISAC for Low Altitude Economy,IEEE Communications Magazine,10.1109/x,72-78,J,63(12)\n",
+        encoding="utf-8",
+    )
+    out = d / "out.docx"
+    r = run(SCRIPTS / "render_docx.py", "--draft", draft, "--template", tpl,
+            "--citations", csv, "--title", "测试题名", "--out", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert out.exists()
+    c = run(SCRIPTS / "template_check.py", "--docx", out, "--template", tpl)
+    assert c.returncode == 0, c.stdout + c.stderr
+    assert "PASS" in c.stdout
+
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_doc_check,
-        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_tone_report_anchor, t_pdf2txt,
+        t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

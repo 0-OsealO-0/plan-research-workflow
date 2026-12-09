@@ -19,6 +19,32 @@ from pathlib import Path
 
 MD_HEAD = re.compile(r"^(#{1,3})\s+(.+)$")
 TOC_TITLE = re.compile(r"^目\s{2,}录$")
+TYPE_ZH = {"J": "J", "C": "C", "M": "M", "D": "D", "R": "R", "EB": "EB/OL", "S": "S"}
+
+
+def md_strip(s: str) -> str:
+    """去掉行内 markdown（**粗体**、`代码`），docx 里不该出现星号。"""
+    s = re.sub(r"\*\*(.+?)\*\*", r"\1", s)
+    s = re.sub(r"`([^`]+)`", r"\1", s)
+    return s.replace("**", "")
+
+
+def gbt_entry(row: dict, idx: int) -> str:
+    """citations.csv 一行 → 一条 GB/T 7714 风格条目（只拼已有字段，不补编）。"""
+    authors = (row.get("authors") or "").replace(";", ",").strip().rstrip(".")
+    title = (row.get("title") or "").strip()
+    venue = (row.get("venue") or "").strip()
+    year = (row.get("year") or "").strip()
+    vol = (row.get("volume_issue") or "").strip()
+    page = (row.get("page") or "").strip()
+    doc_type = TYPE_ZH.get((row.get("type") or "").strip().upper(), "J")
+    tail = venue
+    if vol:
+        tail += f", {vol}"
+    if page:
+        tail += f": {page}"
+    head = f"[{idx}] {authors}. {title}[{doc_type}]. "
+    return head + f"{tail}, {year}." if tail else head + f"{year}."
 
 
 def load_yaml(path: Path) -> dict:
@@ -162,6 +188,8 @@ def main(argv=None):
     ap.add_argument("--template", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--paper")
+    ap.add_argument("--citations", help="citations.csv；有则据此生成参考文献，不编造")
+    ap.add_argument("--title", help="封面题名；缺省用 paper.yaml 的 title，再缺省用稿件首行小标题")
     ap.add_argument("--cover", type=int, default=1, choices=[0, 1])
     a = ap.parse_args(argv)
 
@@ -192,6 +220,17 @@ def main(argv=None):
         return 2
     paper = load_yaml(Path(a.paper)) if a.paper else {}
     meta = (paper.get("paper") or {}) if paper else {}
+    draft_text = draft.read_text(encoding="utf-8-sig")
+    sections = t.get("sections") or []
+    has_toc_src = bool(re.search(r"^#{1,3}\s*目\s{2,}录\s*$", draft_text, re.M))
+    has_refs_src = bool(re.search(r"^#{1,3}\s*参考文献\s*$", draft_text, re.M))
+    need_toc = ("toc" in sections or bool((t.get("rules") or {}).get("toc"))) and not has_toc_src
+    need_refs = "references" in sections and not has_refs_src
+    cit_rows = []
+    if a.citations and Path(a.citations).exists():
+        import csv
+        with open(a.citations, encoding="utf-8-sig", newline="") as f:
+            cit_rows = [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(f)]
 
     doc = Document()
     sec = doc.sections[0]
@@ -242,11 +281,24 @@ def main(argv=None):
     base = Document(str(base_path)) if base_path.exists() else None
     copied = 0
 
+    def add_h1_block(text):
+        sp = h1
+        par = doc.add_paragraph(style="Heading 1")
+        r = par.add_run(text)
+        set_run_font(r, sp.get("latin"), sp.get("east_asia"), sp.get("size_pt"), sp.get("bold"))
+        set_para(par, sp)
+        return par
+
+    cover_title = a.title or meta.get("title")
+    if not cover_title:
+        cover_title = "（题名待填）"
+        print("[WARN] 封面题名缺失：请用 --title 或 paper.yaml 的 title", file=sys.stderr)
+
     if a.cover:
         for text, size, bold, center in (
             ("东南大学", 26, True, True),
             ("毕业设计（论文）", 22, True, True),
-            (meta.get("title") or draft.stem, 18, True, True),
+            (cover_title, 18, True, True),
             ("", 12, False, True),
             (f"学号：{meta.get('student_id', '')}", 14, False, True),
             (f"姓名：{meta.get('author', '')}", 14, False, True),
@@ -270,13 +322,31 @@ def main(argv=None):
         copied += copy_region(doc, base, r"AI\s*工具使用情况", r"摘\s{2,}要")
         doc.add_page_break()
 
+    pending_toc = need_toc
+    pending_refs = need_refs
     in_toc = False
     lines = 0
+
+    def emit_refs():
+        doc.add_page_break()
+        add_h1_block("参考文献")
+        if cit_rows:
+            for i, row in enumerate(cit_rows, 1):
+                par = doc.add_paragraph(style="Normal")
+                r = par.add_run(gbt_entry(row, i))
+                set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+                set_para(par, body_spec)
+        else:
+            par = doc.add_paragraph(style="Normal")
+            r = par.add_run("（参考文献待补：draft 无「参考文献」节，且未提供 --citations）")
+            set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            print("[WARN] 参考文献缺失：draft 无该节且未给 --citations", file=sys.stderr)
+
     for raw in draft.read_text(encoding="utf-8-sig").splitlines():
         line = raw.rstrip()
         mh = MD_HEAD.match(line)
         if mh:
-            level, text = len(mh.group(1)), mh.group(2).strip()
+            level, text = len(mh.group(1)), md_strip(mh.group(2).strip())
             if TOC_TITLE.match(text):
                 sp = styles.get("h1") or body_spec
                 par = doc.add_paragraph(style="Heading 1")
@@ -287,6 +357,14 @@ def main(argv=None):
                 in_toc = True
                 continue
             in_toc = False
+            if pending_toc and level == 1 and not re.match(r"^(摘\s*要|ABSTRACT)$", text, re.I):
+                add_h1_block("目录")
+                add_toc(doc)
+                doc.add_page_break()
+                pending_toc = False
+            if pending_refs and level == 1 and re.match(r"^附\s*录", text):
+                emit_refs()
+                pending_refs = False
             role = {1: "h1", 2: "h2", 3: "h3"}[level]
             sp = styles.get(role) or body_spec
             par = doc.add_paragraph(style=ROLE_TO_STYLE.get(role, "Normal"))
@@ -297,10 +375,13 @@ def main(argv=None):
         if in_toc or not line.strip():
             continue
         par = doc.add_paragraph(style="Normal")
-        r = par.add_run(line.strip())
+        r = par.add_run(md_strip(line.strip()))
         set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
         set_para(par, body_spec)
         lines += 1
+
+    if pending_refs:
+        emit_refs()
 
     add_page_number_footer(sec)
     out = Path(a.out)
