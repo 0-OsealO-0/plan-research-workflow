@@ -3,6 +3,7 @@
 
 用法: python pom/tests/run_smoke.py；退出码 0 全绿，1 有失败。
 """
+import csv
 import os
 import shutil
 import subprocess
@@ -467,12 +468,40 @@ def t_replay_spec_check(d: Path):
     assert r.returncode == 1 and "INCOMPLETE" in r.stdout, r.stdout + r.stderr
 
 
+def t_import_citations(d):
+    refs = d / "refs.txt"
+    refs.write_text(
+        "[1] LaRose D, Bayouth J. Transgraph: 2D/3D registration[C]//SPIE. 2000, 3979: 385-396.\n"
+        "[2] Miao S, Wang Z J. Real-time 2D/3D registration via CNN regression[J]. TMI, 2016, 35(5): 1-12. doi:10.1109/TMI.2016.1234567\n"
+        "[3] 王某, 李某. 骨科手术导航[M]. 北京: 科学出版社, 2020. https://example.org/book\n",
+        encoding="utf-8",
+    )
+    csv_out = d / "citations.csv"
+    r = run(SCRIPTS / "import_citations.py", "--txt", str(refs), "--out", str(csv_out))
+    assert r.returncode == 0, r.stdout + r.stderr
+    rows = list(csv.DictReader(csv_out.open(encoding="utf-8")))
+    assert len(rows) == 3, rows
+    assert all(x["verified_by"] == "pending" for x in rows), rows
+    assert rows[1]["doi_or_url"].startswith("10.1109/TMI"), rows[1]
+    assert rows[2]["doi_or_url"].startswith("https://example.org"), rows[2]
+    # 合并进 pom 后 gate 把 pending 聚合成一条 block，而不是逐条刷屏
+    pom = d / "paper.yaml"
+    pom.write_text("version: 0.1\npaper: {id: t, title: t, type: experimental, language: zh}\nclaims: []\ncontributions: []\nresults: []\ncitations: []\n", encoding="utf-8")
+    r = run(SCRIPTS / "import_citations.py", "--txt", str(refs), "--out", str(csv_out), "--pom", str(pom))
+    assert r.returncode == 0, r.stdout + r.stderr
+    draft = d / "draft.md"
+    draft.write_text("本文方法见[1]，精度见[2]。\n", encoding="utf-8")
+    r = run(SCRIPTS / "gate.py", str(pom), "--draft", str(draft))
+    assert r.returncode == 1 and "条引文待核验" in r.stdout, r.stdout + r.stderr
+    assert r.stdout.count("[BLOCK] I4") == 1, r.stdout
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check,
+        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

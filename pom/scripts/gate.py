@@ -78,11 +78,17 @@ def check_i4(citations, draft_text):
     if unverified:
         out.append(("report", "I4", "-", f"{len(unverified)} 条文献无 verified_by: {unverified[:10]}"))
     if draft_text is not None:
+        pending = []
         for cid in cite_ids(draft_text):
             if cid not in by_id:
                 out.append(("block", "I4", cid, "正文引用在 citations 中不存在"))
+            elif (by_id[cid].get("verified_by") or "").strip() == "pending":
+                pending.append(cid)
             elif not (by_id[cid].get("verified_by") or "").strip():
                 out.append(("block", "I4", cid, "正文引用了未核验文献"))
+        if pending:
+            head = "、".join(pending[:8]) + ("…" if len(pending) > 8 else "")
+            out.append(("block", "I4", "-", f"{len(pending)} 条引文待核验（{head}）：补 DOI 后跑 verify_refs"))
     return out
 
 

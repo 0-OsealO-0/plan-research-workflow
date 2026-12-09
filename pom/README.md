@@ -1,4 +1,4 @@
-﻿# pom — 论文对象模型（POM 0.1）
+# pom — 论文对象模型（POM 0.1）
 
 把一篇论文的「主张 / 贡献 / 数字 / 图 / 仿真 / 引用」收敛到一个 `paper.yaml`，用三条命令守住一致性：
 
@@ -44,6 +44,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/numbers2results.py` | 正文数字候选抽取（`--out`） |
 | `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template` 取 ieee / elsevier / zh，另有 `--title`、`--out`、`--force`）；`zh` 用 ctexart + gbt7714-numerical，无 TeX 只保证结构；`paper.type=course` 默认拦下，课程论文走 export_docx |
 | `scripts/ledger2yaml.py` | 账本→claims 片段；引文从「支撑类型」「证据位置」两格合并提取 |
+| `scripts/import_citations.py` | 从 Word/PDF/纯文本的参考文献列表批量导入 `citations.csv`（`--docx/--pdf/--txt`、`--out`、`--pom` 合并）；一律 `verified_by=pending`，不冒充核验 |
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
 | `scripts/replay.py` | 要点复现基准：只拿 spec.yaml 重写，再和原文比主张覆盖/**条件覆盖**/数字/章节，并用 Jaccard 与最长公共子串卡「照抄」 |
 | `scripts/replay_judge.py` | 主张-章节映射 + 生成空白评审清单（`--spec`、`--draft`、`--out`） |
