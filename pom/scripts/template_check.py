@@ -108,6 +108,54 @@ def main(argv=None):
         size = st.font.size.pt if st.font.size else None
         check(f"样式 {role} 字号", size == sp.get("size_pt"), f"{size} vs {sp.get('size_pt')}")
 
+    # ---- 样式继承实测：查产出 docx 的 styles.xml，而不是只信 template.yaml ----
+    from docx.oxml.ns import qn as _qn
+    # 模板没声明 styles 段（手搓 docx 等）时，不替它的语种/字体下结论
+    _c = check if styles else (lambda *a, **k: None)
+
+    def _style_font(style_name):
+        try:
+            st = doc.styles[style_name]
+        except KeyError:
+            return {"eastAsia": None, "ascii": None, "color": None, "themeColor": None}
+        rpr = st.element.rPr
+        rf = rpr.find(_qn("w:rFonts")) if rpr is not None else None
+        col = rpr.find(_qn("w:color")) if rpr is not None else None
+        return {"eastAsia": rf.get(_qn("w:eastAsia")) if rf is not None else None,
+                "ascii": rf.get(_qn("w:ascii")) if rf is not None else None,
+                "color": col.get(_qn("w:val")) if col is not None else None,
+                "themeColor": col.get(_qn("w:themeColor")) if col is not None else None}
+
+    dd = doc.styles.element.find(_qn("w:docDefaults"))
+    lang = dd.find(".//" + _qn("w:lang")) if dd is not None else None
+    ea_lang = lang.get(_qn("w:eastAsia")) if lang is not None else None
+    _c("文档语言 eastAsia", ea_lang == "zh-CN",
+          f"{ea_lang} → 中文会被解析成 ＭＳ 明朝" if ea_lang != "zh-CN" else "")
+
+    want_body = (styles.get("body") or {}).get("east_asia") or "宋体"
+    f_body = _style_font("Normal")
+    _c("Normal 中文字体", f_body["eastAsia"] == want_body,
+          f"{f_body['eastAsia']} 应为 {want_body}")
+    for role, sn in (("h1", "Heading 1"), ("h2", "Heading 2")):
+        if not styles.get(role):
+            continue
+        want = (styles.get(role) or {}).get("east_asia") or "黑体"
+        fh = _style_font(sn)
+        _c(f"{sn} 中文字体", fh["eastAsia"] == want, f"{fh['eastAsia']} 应为 {want}")
+        _c(f"{sn} 颜色为黑", fh["color"] == "000000" and not fh["themeColor"],
+              f"color={fh['color']} theme={fh['themeColor']}")
+
+    bad = []
+    for p in doc.paragraphs[:400]:
+        for r in p.runs:
+            rpr = r._element.rPr
+            if rpr is None:
+                continue
+            rf = rpr.find(_qn("w:rFonts"))
+            if rf is not None and (rf.get(_qn("w:eastAsia")) or "").startswith("ＭＳ"):
+                bad.append(p.text[:12])
+    check("无 ＭＳ 明朝", not bad, f"{len(bad)} 处：{bad[:3]}")
+
     lines = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
     meta = t.get("template") or {}
     kind = meta.get("kind") or t.get("kind") or "thesis"

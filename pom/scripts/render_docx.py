@@ -249,6 +249,70 @@ def drop_extra_sections(path: str, allowed: set) -> int:
     return removed
 
 
+def _clear_body(doc):
+    from docx.oxml.ns import qn
+    """清空正文，保留 sectPr / 页眉页脚 / 样式。"""
+    body = doc.element.body
+    for child in list(body):
+        if child.tag == qn("w:sectPr"):
+            continue
+        body.remove(child)
+
+
+def _set_lang_zh(doc, east="zh-CN", latin="en-US"):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    """docDefaults 的语言标记改成 zh-CN，避免 CJK 落进日文字体槽（ＭＳ 明朝）。"""
+    st = doc.styles.element
+    dd = st.find(qn("w:docDefaults"))
+    if dd is None:
+        dd = OxmlElement("w:docDefaults")
+        st.insert(0, dd)
+    rprd = dd.find(qn("w:rPrDefault"))
+    if rprd is None:
+        rprd = OxmlElement("w:rPrDefault")
+        dd.insert(0, rprd)
+    rpr = rprd.find(qn("w:rPr"))
+    if rpr is None:
+        rpr = OxmlElement("w:rPr")
+        rprd.append(rpr)
+    lang = rpr.find(qn("w:lang"))
+    if lang is None:
+        lang = OxmlElement("w:lang")
+        rpr.append(lang)
+    lang.set(qn("w:val"), latin)
+    lang.set(qn("w:eastAsia"), east)
+
+
+def _force_font(style, ascii_name, east_name):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    rpr = style.element.get_or_add_rPr()
+    rf = rpr.find(qn("w:rFonts"))
+    if rf is None:
+        rf = OxmlElement("w:rFonts")
+        rpr.insert(0, rf)
+    if ascii_name:
+        rf.set(qn("w:ascii"), ascii_name)
+        rf.set(qn("w:hAnsi"), ascii_name)
+    if east_name:
+        rf.set(qn("w:eastAsia"), east_name)
+
+
+def _force_black(style):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    rpr = style.element.get_or_add_rPr()
+    col = rpr.find(qn("w:color"))
+    if col is None:
+        col = OxmlElement("w:color")
+        rpr.append(col)
+    for attr in ("w:themeColor", "w:themeShade", "w:themeTint"):
+        if col.get(qn(attr)) is not None:
+            del col.attrib[qn(attr)]
+    col.set(qn("w:val"), "000000")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft", required=True)
@@ -307,7 +371,12 @@ def main(argv=None):
         with open(a.citations, encoding="utf-8-sig", newline="") as f:
             cit_rows = [{k.strip(): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(f)]
 
-    doc = Document()
+    base_path = tdir / (t.get("template", {}).get("base") or "base.docx")
+    base = Document(str(base_path)) if base_path.exists() else None
+    doc = Document(str(base_path)) if base_path.exists() else Document()
+    if base_path.exists():
+        _clear_body(doc)
+    _set_lang_zh(doc)
     sec = doc.sections[0]
     sec.page_width = Cm(page.get("width_cm", 21.0))
     sec.page_height = Cm(page.get("height_cm", 29.7))
@@ -317,6 +386,13 @@ def main(argv=None):
     sec.top_margin = Cm(m.get("top", 2.0))
     sec.bottom_margin = Cm(m.get("bottom", 2.0))
 
+    _force_font(doc.styles["Normal"], body_spec.get("latin") or "Times New Roman",
+                body_spec.get("east_asia") or "宋体")
+    for _r, _s in (("h1", "Heading 1"), ("h2", "Heading 2"), ("h3", "Heading 3")):
+        if _s in [x.name for x in doc.styles]:
+            _sp = styles.get(_r) or {}
+            _force_font(doc.styles[_s], _sp.get("latin"), _sp.get("east_asia") or "黑体")
+            _force_black(doc.styles[_s])
     normal = doc.styles["Normal"]
     if body_spec.get("size_pt"):
         normal.font.size = Pt(body_spec["size_pt"])
@@ -352,8 +428,6 @@ def main(argv=None):
         if sp.get("east_asia"):
             srf.set(qn("w:eastAsia"), sp["east_asia"])
 
-    base_path = tdir / (t.get("template", {}).get("base") or "base.docx")
-    base = Document(str(base_path)) if base_path.exists() else None
     copied = 0
 
     def inject_keywords(text: str) -> bool:
@@ -459,6 +533,13 @@ def main(argv=None):
             r = p.add_run(text)
             r.font.size = Pt(size)
             r.font.bold = bold
+            r.font.name = "黑体" if bold else "宋体"
+            rr = r._element.get_or_add_rPr()
+            rf = rr.find(qn("w:rFonts"))
+            if rf is None:
+                rf = OxmlElement("w:rFonts")
+                rr.insert(0, rf)
+            rf.set(qn("w:eastAsia"), "黑体" if bold else "宋体")
         doc.add_page_break()
 
     if base is not None:
