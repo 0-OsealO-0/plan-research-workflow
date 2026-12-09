@@ -1,4 +1,4 @@
-# 模板库（templates/）
+﻿# 模板库（templates/）
 
 一个模板 = 一份 `template.yaml`（机器可读规格）+ 渲染入口。规格只能从真实模板抽或从期刊官方说明抄，**不凭印象写**。
 
@@ -33,9 +33,10 @@ python pom/scripts/template_check.py --template pom/templates/seu-thesis-2025 --
 ## 已知限制（当前 slice）
 
 - 目录是 `TOC` 域，打开 Word 后需右键「更新域」；页码已按页脚 `PAGE` 域生成。
-- 参考文献未接入 `citations.csv` 自动排版（GB/T 7714 数字制），当前只渲染正文里的 `[n]` 文本。
+- 参考文献已接 `citations.csv`：`render_docx.py --citations` 按正文引用顺序出 GB/T 7714 数字制条目，未被引用的不入表；不传该开关时只渲染正文里的 `[n]` 文本。
+- 封面与目录由 `rules.cover` / `rules.toc` 决定（`aas` 两项为 false，期刊稿默认不出封面目录）；`render_docx.py --cover 0|1` 只覆盖封面，不动目录。
 - 图/表/公式尚未渲染（figcheck 管的是资产与题注，不是版面）。
-- 中文期刊的「摘要字数上限、关键词个数、图表序号格式」等硬约束，靠 `template_check.py` 的 rules 扩展，当前只查关键词个数与章节齐全。
+- 摘要字数：`template_check.py` 从「摘要」段起向后累积数汉字，只查声明了 `abstract_range` / `abstract_max_chars` 的期刊（现为 `aas` 上限 200 字）；关键词个数与章节齐全照旧查。
 
 ## 校验口径
 
@@ -48,8 +49,7 @@ python pom/scripts/template_check.py --template pom/templates/seu-thesis-2025 --
 |---|---|---|---|
 | `seu-thesis-2025` | 东南大学本科毕业论文 | 学校模板 docx（本地） | 抽取+渲染+自检 PASS 18/18 |
 | `aas` | 自动化学报（中文） | aas.net.cn 官方 Word 模板（for paper in Chinese1204.doc，转 docx） | 抽取+自检 PASS 15/15；摘要上限 200 字、关键词 3–5 |
-| `jme` | 机械工程学报（中文） | 机械工程学报中文版模板（mlvc.nuaa.edu.cn 转载，.doc 转 docx） | 抽取+自检 12/13；样板自身 6 关键词超上限，属样板问题不是抽取错误 |
-
+| `jme` | 机械工程学报（中文） | 机械工程学报中文版模板（mlvc.nuaa.edu.cn 转载，.doc 转 docx） | 抽取+自检 12/13；样板自身 6 关键词超上限，属样板问题不是抽取错误。`rules.cover`/`rules.toc` 已按期刊口径置 false（无封面目录），无需再传 `--cover 0` |
 | `aes`（二手规格） | 电子学报 | textira 二手版式说明 | 不可渲染；成稿核对：双栏、A4、8000–15000 汉字、盲审。2 栏样例 PASS 7/7，1 栏样例被拦 |
 | `jsc`（二手规格） | 计算机学报 | 同上 | 不可渲染；双栏、8000–12000 汉字、盲审 |
 
@@ -62,3 +62,4 @@ python pom/scripts/template_check.py --template pom/templates/seu-thesis-2025 --
 能从模板正文抽的：摘要字数（「不超过 200 字」「300~500 字」）、关键词个数（「3~5 个」）。
 抽不到、留在 `rules` 之外的：图注字号与线宽、三线表线型、公式编号、页眉页码、参考文献条目格式。
 `template_check.py` 只查抽得到的项；查不到的项不要假装查了。
+

@@ -1,0 +1,15 @@
+version: 0.1
+paper:
+  id: fixture-strict
+  title: 图未绑定主张（strict-claims 回归）
+  type: experimental
+  language: zh
+claims:
+  - id: C1
+    text: 该方法在合成数据上可用
+figures:
+  - id: F1
+    file: fig01.svg
+    caption: 图1 合成示意
+    generator:
+      script: plot.py

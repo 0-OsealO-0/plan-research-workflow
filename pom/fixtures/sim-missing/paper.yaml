@@ -1,0 +1,14 @@
+version: 0.1
+paper:
+  id: fixture-sim-missing
+  title: 仿真缺一个必填项
+  type: experimental
+  language: zh
+simulation:
+  - id: M1
+    solver: {name: custom, version: "1.0"}
+    model: {file: model.inp}
+    mesh: {independence: true}
+    convergence: {criterion: 1e-6, achieved: true}
+    params_source: 手册
+    repro: {script: run.sh}

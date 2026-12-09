@@ -75,14 +75,17 @@ results:
 ```yaml
 figures:
   - id: F1
-    file: fig1_framework.pdf
-    generator: {script: null, data: null}
+    file: figures/flow.pdf          # 相对 paper.yaml 所在目录
+    generator: {script: fig/fig1.py, data: results.json}
     caption: 图 1 环境节律—信任路径
     caption_claim: C9         # 图注在支持哪条主张，可为 null
     checked: {vector: true, font_embedded: null, colorblind: null}
 ```
 
-规则（W3 由 `figcheck.py` 实现，v0.1 只记字段）。
+规则（W3，`figcheck.py` 实现）：F1 文件存在、F2 矢量格式（pdf/svg/eps，栅格需 600dpi）、F3 PNG ≥300dpi（读 pHYs）、
+F4 caption 非空、F5 `caption_claim` 为空时默认 report、`--strict-claims` 时升为 block，指向不存在的主张一律 block、
+F6 生成脚本可追溯（脚本存在，且脚本正文里出现该图文件名；只报告）、**F7 PDF 字体嵌入**（检出
+`/BaseFont` 但无 `/FontFile*` 时报告，防投稿系统换字体）。F1–F4 恒为 block。
 
 ## citations —— 文献（与 citations.csv 同构，不重复存）
 
@@ -95,21 +98,6 @@ citations:
 ```
 
 规则 I4：正文 `[n]` 引用必须命中 `citations[].id` 且 `verified_by` 非空；`supports` 为空的记为 `no_support_note`（报告）。
-
-## figures —— 图
-
-```yaml
-figures:
-  - id: F1
-    file: figures/flow.pdf          # 相对 paper.yaml 所在目录
-    caption: 图 1  任务流程
-    caption_claim: C3               # 这张图支撑哪条主张（可空）
-    generator: {script: fig/fig1.py, data: results.json}
-```
-
-规则（`figcheck.py`）：F1 文件存在、F2 矢量格式（pdf/svg/eps，栅格需 600dpi）、F3 PNG ≥300dpi（读 pHYs）、
-F4 caption 非空、F5 `caption_claim` 指向存在的主张（空值默认 report，`--strict-claims` 时为 block）、F6 生成脚本可追溯（脚本存在且正文提到图名，只报告）、**F7 PDF 字体嵌入**（检出
-`/BaseFont` 但无 `/FontFile*` 时报告，防投稿系统换字体）。
 
 ## simulation —— 仿真与建模（工科专用）
 
@@ -140,8 +128,21 @@ simulation: []
 | `simcheck.py` | S0–S3（只报告） | 0 / 2 |
 | `tone-hint.py` | 语言弱提示（恒 0） | 0 / 2 |
 | `pipeline.py` | 串全链 + `report.md/html` + receipt；`--strict-claims` 把图-主张缺失升为 block | 0 / 1 / 2 |
+| `export_tex.py` | citations.csv → refs.bib + LaTeX 骨架；`--template` 取 ieee / elsevier / zh（zh 用 ctexart + gbt7714-numerical）；`--pom` 且 `paper.type=course` 时拦下（`--force` 放行） | 0 / 1 / 2 |
+| `render_docx.py` | 按 `template.yaml` 渲染 .docx；封面/目录缺省跟随 `rules.cover` / `rules.toc`，`--cover` 只覆盖封面 | 0 / 1 / 2 |
+| `template_check.py` | 成稿对照模板规格（页面/样式/章节/关键词/摘要字数） | 0 / 1 / 2 |
+| `ledger2yaml.py` | 账本 + citations.csv → `paper.yaml`；引文从「支撑类型」「证据位置」两格合并提取 | 0 / 2 |
 
 `report.md` 固定含「未通过项与修复命令」一节，可原样复制执行。
+
+## 出口与模板（v0.1）
+
+`paper.yaml` 不描述版式；版式参数落在 `templates/<id>/template.yaml` 的 `rules` 里。
+
+- `render_docx.py` 读顶层 `rules`：`cover` 缺省 true，`toc` 决定是否插 TOC 域；`aas` 两项为 false（期刊无封面目录），`jme` 当前是 true。`--cover 0|1` 只覆盖封面，不动 `toc`。
+- `template_check.py` 读 `template.rules`，缺省回退顶层 `rules`。中文摘要字数从「摘要」段起向后累积，遇到 Heading、`关键词`、`ABSTRACT`、`中图分类号`、`文献标志码` 停；只查 `abstract_range` / `abstract_max_chars`，没声明就不查，只数汉字。
+- `export_tex.py --template zh` 只出 `ctexart` 骨架与 `gbt7714-numerical` 引用样式，正文不迁移；本机无 TeX 工具链，未做真实编译验证。
+- `ledger2yaml.py` 的 claim 引文从账本「支撑类型」+「证据位置」两格一起抓 `[n]`，两格都空才算没引文；`support_note` 保留原格文字。
 
 ## redteam —— 红队问题（可选的第二视图）
 

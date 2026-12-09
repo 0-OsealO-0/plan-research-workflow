@@ -1,136 +1,114 @@
-{
-  "template": {
-    "id": "jme",
-    "label": "机械工程学报（中文）",
-    "kind": "journal",
-    "rules": {},
-    "language": "zh",
-    "format": "docx",
-    "source": {
-      "file": "jme-1.docx",
-      "sha256": "43cd5d65eaa4c6cf394bbd4abfd3a234fc24bd85f826a5753e7f80cf37f68bb2",
-      "extracted_at": "2026-12-09T00:25:15+00:00"
-    },
-    "base": "base.docx"
-  },
-  "page": {
-    "width_cm": 21.0,
-    "height_cm": 29.7,
-    "margins_cm": {
-      "left": 1.95,
-      "right": 1.95,
-      "top": 2.15,
-      "bottom": 2.15
-    },
-    "header": true,
-    "footer": false
-  },
-  "styles": {
-    "body": {
-      "style": "Normal",
-      "latin": null,
-      "east_asia": null,
-      "size_pt": 10.5,
-      "bold": null,
-      "align": "justify",
-      "line_spacing": {
-        "type": null,
-        "value": null
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": null,
-      "space_after_pt": null
-    },
-    "h1": {
-      "style": "Heading 1",
-      "latin": null,
-      "east_asia": "黑体",
-      "size_pt": 22.0,
-      "bold": null,
-      "align": "center",
-      "line_spacing": {
-        "type": "multiple",
-        "value": 4.0
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": null,
-      "space_after_pt": null
-    },
-    "h2": {
-      "style": "Heading 2",
-      "latin": null,
-      "east_asia": null,
-      "size_pt": 14.0,
-      "bold": null,
-      "align": null,
-      "line_spacing": {
-        "type": "multiple",
-        "value": 3.0
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": null,
-      "space_after_pt": null
-    },
-    "h3": {
-      "style": "Heading 3",
-      "latin": null,
-      "east_asia": "黑体",
-      "size_pt": null,
-      "bold": null,
-      "align": null,
-      "line_spacing": {
-        "type": null,
-        "value": null
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": null,
-      "space_after_pt": null
-    },
-    "title": {
-      "style": "Title",
-      "latin": "Arial",
-      "east_asia": "黑体",
-      "size_pt": 22.0,
-      "bold": true,
-      "align": "center",
-      "line_spacing": {
-        "type": null,
-        "value": null
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": 6.0,
-      "space_after_pt": 6.0
-    },
-    "ref": {
-      "style": "参考文献",
-      "latin": null,
-      "east_asia": null,
-      "size_pt": null,
-      "bold": null,
-      "align": "center",
-      "line_spacing": {
-        "type": "multiple",
-        "value": 2.0
-      },
-      "first_line_indent_cm": null,
-      "space_before_pt": null,
-      "space_after_pt": null
-    }
-  },
-  "sections": [
-    "abstract_zh",
-    "keywords",
-    "abstract_en"
-  ],
-  "rules": {
-    "keywords_min": 3,
-    "keywords_max": 5,
-    "headings_numbered": true,
-    "toc": true,
-    "cover": true,
-    "note": "rules 只是能从模板里读到/说明书里写明的硬约束；字体缺失项留 null，不猜。"
-  },
-  "unmapped_roles": [
-    "caption"
-  ]
-}
+template:
+  id: jme
+  label: 机械工程学报（中文）
+  kind: journal
+  rules: {}
+  language: zh
+  format: docx
+  source:
+    file: jme-1.docx
+    sha256: 43cd5d65eaa4c6cf394bbd4abfd3a234fc24bd85f826a5753e7f80cf37f68bb2
+    extracted_at: '2026-12-09T00:25:15+00:00'
+  base: base.docx
+page:
+  width_cm: 21.0
+  height_cm: 29.7
+  margins_cm:
+    left: 1.95
+    right: 1.95
+    top: 2.15
+    bottom: 2.15
+  header: true
+  footer: false
+styles:
+  body:
+    style: Normal
+    latin: null
+    east_asia: null
+    size_pt: 10.5
+    bold: null
+    align: justify
+    line_spacing:
+      type: null
+      value: null
+    first_line_indent_cm: null
+    space_before_pt: null
+    space_after_pt: null
+  h1:
+    style: Heading 1
+    latin: null
+    east_asia: 黑体
+    size_pt: 22.0
+    bold: null
+    align: center
+    line_spacing:
+      type: multiple
+      value: 4.0
+    first_line_indent_cm: null
+    space_before_pt: null
+    space_after_pt: null
+  h2:
+    style: Heading 2
+    latin: null
+    east_asia: null
+    size_pt: 14.0
+    bold: null
+    align: null
+    line_spacing:
+      type: multiple
+      value: 3.0
+    first_line_indent_cm: null
+    space_before_pt: null
+    space_after_pt: null
+  h3:
+    style: Heading 3
+    latin: null
+    east_asia: 黑体
+    size_pt: null
+    bold: null
+    align: null
+    line_spacing:
+      type: null
+      value: null
+    first_line_indent_cm: null
+    space_before_pt: null
+    space_after_pt: null
+  title:
+    style: Title
+    latin: Arial
+    east_asia: 黑体
+    size_pt: 22.0
+    bold: true
+    align: center
+    line_spacing:
+      type: null
+      value: null
+    first_line_indent_cm: null
+    space_before_pt: 6.0
+    space_after_pt: 6.0
+  ref:
+    style: 参考文献
+    latin: null
+    east_asia: null
+    size_pt: null
+    bold: null
+    align: center
+    line_spacing:
+      type: multiple
+      value: 2.0
+    first_line_indent_cm: null
+    space_before_pt: null
+    space_after_pt: null
+sections:
+- abstract_zh
+- keywords
+- abstract_en
+rules:
+  keywords_min: 3
+  keywords_max: 5
+  headings_numbered: true
+  toc: false
+  cover: false
+  note: rules 只是能从模板里读到/说明书里写明的硬约束；字体缺失项留 null，不猜。
+unmapped_roles:
+- caption

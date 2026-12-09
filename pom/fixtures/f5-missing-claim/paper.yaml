@@ -1,0 +1,16 @@
+version: 0.1
+paper:
+  id: fixture-f5-missing-claim
+  title: caption_claim 指向不存在的主张
+  type: experimental
+  language: zh
+claims:
+  - id: C1
+    text: 该方法在合成数据上可用
+figures:
+  - id: F1
+    file: fig01.svg
+    caption: 图1 合成示意
+    caption_claim: C99
+    generator:
+      script: plot.py

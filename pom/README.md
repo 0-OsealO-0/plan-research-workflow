@@ -11,9 +11,9 @@ python pom/scripts/pipeline.py paper.yaml --draft <稿.md>   # schema→gate→�
 ## 一条命令验收
 
 ```bash
-python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (N/N cases)
-python pom/scripts/bench.py               # 11 项检查器 + good/bad 合成用例
-python pom/tests/run_smoke.py             # 冒烟 13 条
+python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (7/7 cases)
+python pom/scripts/bench.py               # 12 项检查器 + good/bad + 7 条 strict/F5/F6/sim 回归
+python pom/tests/run_smoke.py             # 冒烟 24 条
 python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实现是否一致
 ```
 
@@ -30,31 +30,32 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/pom.py` | `migrate` / `schema` / `view` / `receipt` |
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
 | `scripts/doctor.py` | 稿件目录体检 |
-| `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告） |
-| `scripts/figcheck.py` | 图检查（`--base`） |
+| `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
+| `scripts/figcheck.py` | 图检查（`--base`）；`--strict-claims` 把空 `caption_claim` 升为 block，默认只 report |
 | `scripts/simcheck.py` | 仿真六项检查 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
 | `scripts/voice-anchor.py` | 从论文正文提取声音基线 `voice.yaml`（句长分布/标点/用词密度） |
 | `scripts/pdf2txt.py` | PDF 正文 → 纯文本（`--src`、`--out`、`--min-chars`），供 voice-anchor 使用 |
 | `scripts/numbers2results.py` | 正文数字候选抽取（`--out`） |
-| `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template`、`--title`、`--out`、`--force`）；`paper.type=course` 默认拦下，课程论文走 export_docx |
-| `scripts/ledger2yaml.py` | 账本→claims 片段 |
+| `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template` 取 ieee / elsevier / zh，另有 `--title`、`--out`、`--force`）；`zh` 用 ctexart + gbt7714-numerical，无 TeX 只保证结构；`paper.type=course` 默认拦下，课程论文走 export_docx |
+| `scripts/ledger2yaml.py` | 账本→claims 片段；引文从「支撑类型」「证据位置」两格合并提取 |
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
 | `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
-| `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号） |
-| `scripts/template_check.py` | 校验成稿符合模板规格（页面/样式/关键词/章节） |
-| `fixtures/good`、`fixtures/bad` | 合成回归：好稿 0 block，坏稿必须拦到 C1/C2/K1/R1 与未核验引用 |
+| `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号）；`--cover` 缺省跟随 `rules.cover`，期刊模板可显式 `--cover 0` |
+| `scripts/template_check.py` | 校验成稿符合模板规格（页面/样式/关键词/章节/摘要字数） |
+| `fixtures/` | 合成回归：`good` 好稿 0 block，`bad` 坏稿须拦到 C1/C2/K1/R1 与未核验引用；`strict`/`f5-missing-claim`/`f6-*`/`sim-*` 是 bench 的 strict-claims 与 F5/F6/仿真回归夹具 |
 | `fixtures/migrate` | 合成旧资产样例（账本 + citations.csv + 稿），用于迁移与走查测试 |
 | `tests/run_smoke.py` | 自包含冒烟，不依赖 pytest、不碰真实稿 |
 
 ## 口径（不要记错）
 
 - `gate.py` 退出码 **1 = 有硬伤**（不是崩溃）；`2` 才是环境错误。
-- `figcheck`/`simcheck`/`--scan-numbers`/`tone-hint` **只报不拦**。
+- `figcheck` 的 F1–F4 永远 block；F5（空 `caption_claim`）与 F6（脚本不存在或脚本没提到图名）默认只 report，加 `--strict-claims` 后 F5 升为 block。`simcheck`/`--scan-numbers`/`tone-hint` **只报不拦**。
+- `template_check.py` 的摘要字数只数汉字，且只查模板声明了 `abstract_range` / `abstract_max_chars` 的期刊；从「摘要」段向后累积到下一个标题或关键词行，没声明就不查。
 - 门禁只查「结构完整」，不查「引文是否支持这句话」——那要人读。
 - `tone-hint` 的 CV 在短句多、条目多的稿子上会虚高（实测 2.20 vs 人类 p95 0.80），**不可当作 AI 味判据**。
 - `tone-report` 只给定位与证据（信息密度 + 五类句式 + 声音对照），退出码恒 0；T11 已证段级 AUC ≈ 0.5，别把它的数字当分数。

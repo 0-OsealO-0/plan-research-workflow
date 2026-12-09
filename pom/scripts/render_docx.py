@@ -222,7 +222,7 @@ def main(argv=None):
     meta = (paper.get("paper") or {}) if paper else {}
     draft_text = draft.read_text(encoding="utf-8-sig")
     sections = t.get("sections") or []
-    rules = t.get("rules") or {}
+    rules = {**(t.get("rules") or {}), **((t.get("template") or {}).get("rules") or {})}
     want_cover = a.cover if a.cover is not None else (1 if rules.get("cover", True) else 0)
     has_toc_src = bool(re.search(r"^#{1,3}\s*目\s{2,}录\s*$", draft_text, re.M))
     has_refs_src = bool(re.search(r"^#{1,3}\s*参考文献\s*$", draft_text, re.M))
@@ -399,3 +399,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+
