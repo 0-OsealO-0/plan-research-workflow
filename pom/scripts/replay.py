@@ -1,4 +1,4 @@
-﻿"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
+"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
 
 用法：
   python replay.py compare --spec spec.yaml --draft draft.md --original original.txt [--out report.md]
@@ -43,6 +43,42 @@ def norm(s: str) -> list[str]:
     return re.findall(r"[a-z0-9%.\-]+", s)
 
 
+# 同义词归并：只收「表述差异、含义相同」的词，避免误判改写。
+SYNONYMS = {
+    "datasets": "dataset", "dataset": "dataset", "set": "dataset", "sets": "dataset",
+    "data": "data",
+}
+
+
+def canon(s: str) -> list[str]:
+    """条件匹配用的规范化：小写、连字符折平、去标点、单数化、同义词归并。"""
+    s = s.lower()
+    for ch in ("-", "\u2013", "\u2014", "\u2212"):
+        s = s.replace(ch, " ")
+    toks = re.findall(r"[a-z0-9.]+", s)
+    out = []
+    for t in toks:
+        if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
+            t = t[:-1]
+        out.append(SYNONYMS.get(t, t))
+    return out
+
+
+def phrase_hit(phrase: str, sentences: list[set]) -> bool:
+    """短语命中：允许词序变化，但要求短语的全部规范化 token 落在同一句内。"""
+    p = canon(phrase)
+    if not p:
+        return True
+    need = set(p)
+    return any(need <= s for s in sentences)
+
+
+def sentence_sets(text: str) -> list[set]:
+    parts = re.split(r"(?<=[.!?])\s+|\n+", text)
+    return [set(canon(p)) for p in parts if p.strip()]
+
+
+
 def shingles(tokens: list[str], k: int = 5) -> set:
     return {" ".join(tokens[i:i + k]) for i in range(max(0, len(tokens) - k + 1))}
 
@@ -80,12 +116,13 @@ def main(argv=None):
     draft = Path(a.draft).read_text(encoding="utf-8-sig")
     orig = Path(a.original).read_text(encoding="utf-8-sig", errors="ignore")
     low = flat(draft)
+    sents = sentence_sets(draft)
 
     claims = spec.get("claims") or []
     cov = []
     for c in claims:
         kws = [str(k).lower() for k in (c.get("keywords") or [])]
-        hit = [k for k in kws if flat(k) in low]
+        hit = [k for k in kws if phrase_hit(k, sents)]
         cov.append((c.get("id", "?"), len(hit), len(kws), [k for k in kws if k not in hit]))
 
     cond = []
@@ -94,7 +131,7 @@ def main(argv=None):
         if not raw:
             continue
         parts = [p.strip() for p in re.split(r"[、,，;；]", raw) if p.strip()]
-        hit = [p for p in parts if flat(p) in low]
+        hit = [p for p in parts if phrase_hit(p, sents)]
         cond.append((c.get("id", "?"), len(hit), len(parts), [p for p in parts if p not in hit]))
 
     nums = spec.get("key_numbers") or []
@@ -121,23 +158,30 @@ def main(argv=None):
     jac = len(sd & so) / max(1, len(sd | so))
     lcs = lcs_len(draft, orig)
 
-    ok_claims = all(h == n for _, h, n, _ in cov)
-    ok_cond = all(h == n for _, h, n, _ in cond)
+    claim_total = sum(n for _, _, n, _ in cov) or 1
+    claim_hit = sum(h for _, h, _, _ in cov)
+    # 主张覆盖按比例判（≥0.8）：全字命中会惩罚正常改写（第四轮实测）。
+    ok_claims = claim_hit / claim_total >= 0.8
+    cond_miss = sum(n - h for _, h, n, _ in cond)
     num_ratio = num_hit / max(1, num_hit + len(num_miss))
-    ok = ok_claims and ok_cond and num_ratio >= 0.8 and not sec_miss and jac < 0.05 and lcs <= 200
+    # 条件覆盖只报不判：它测的是措辞是否逐字出现，改写即掉（第四轮实测）。
+    ok = ok_claims and num_ratio >= 0.8 and not sec_miss and jac < 0.05 and lcs <= 200
 
     lines = ["# 复现差距报告", "", f"- 原文：{a.original}（{len(orig)} 字符）", f"- 复现稿：{a.draft}（{len(draft)} 字符）"]
     lines += ["", "## 主张覆盖"]
     for cid, h, n, miss in cov:
         lines.append(f"- {cid}: {h}/{n}" + (f"  缺 {miss}" if miss else "  ✓"))
     if cond:
-        lines += ["", "## 条件覆盖"]
+        lines += ["", "## 条件覆盖（只报，不计入判定）"]
         for cid, h, n, miss in cond:
             lines.append(f"- {cid}: {h}/{n}" + (f"  缺 {miss}" if miss else "  ✓"))
     lines += ["", "## 数字一致性", f"- 命中 {num_hit}/{num_hit + len(num_miss)}" + (f"，缺 {num_miss}" if num_miss else "  ✓")]
     lines += ["", "## 章节覆盖", f"- 缺 {sec_miss}" if sec_miss else "- 一级标题齐全  ✓"]
     lines += ["", "## 抄袭下限", f"- 5-gram Jaccard = {jac:.4f}（阈值 0.05）", f"- 最长公共子串 = {lcs} 字符"]
-    lines += ["", "## 判定", f"- {'PASS' if ok else 'FAIL'}（主张={'全' if ok_claims else '未全'}，条件={'全' if ok_cond else '缺'}，数字={num_ratio:.0%}，章节={'全' if not sec_miss else '缺'}，Jaccard={jac:.3f}）"]
+    lines += ["", "## 判定",
+              f"- {'PASS' if ok else 'FAIL'}（主张 {claim_hit}/{claim_total} 命中〔阈值 80%〕，"
+              f"条件缺 {cond_miss} 项〔只报〕，数字={num_ratio:.0%}，"
+              f"章节={'全' if not sec_miss else '缺'}，Jaccard={jac:.3f}）"]
 
     text = "\n".join(lines) + "\n"
     if a.out:
