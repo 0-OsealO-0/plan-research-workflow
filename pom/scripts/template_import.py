@@ -28,18 +28,31 @@ ROLE_STYLES = {
     "caption": ["题注", "Caption", "图注"],
 }
 
-REQUIRED_MARKERS = [
-    ("declaration", r"独创性声明"),
-    ("authorization", r"使用授权声明"),
-    ("ai_statement", r"AI\s*工具使用情况"),
-    ("abstract_zh", r"摘\s{2,}要"),
-    ("abstract_en", r"ABSTRACT"),
-    ("toc", r"目\s{2,}录"),
-    ("references", r"参考文献"),
-    ("acknowledgement", r"致\s*谢"),
-    ("appendix", r"附\s*录"),
-]
-REQUIRED_KEYS = ("declaration", "abstract_zh", "abstract_en", "toc", "references")
+MARKERS = {
+    "declaration": r"独创性声明",
+    "authorization": r"使用授权声明",
+    "ai_statement": r"AI\s*工具使用情况",
+    "abstract_zh": r"^摘\s*要",
+    "abstract_en": r"^(?:ABSTRACT|Abstract)",
+    "toc": r"^目\s*录",
+    "references": r"^参考文献",
+    "acknowledgement": r"^致\s*谢",
+    "appendix": r"^附\s*录",
+    "keywords": r"^关\s*键\s*词",
+    "classification": r"中图分类号",
+}
+# 学位论文与期刊稿的结构件不同：期刊没有声明/AI 表/目录，但必须有摘要与关键词
+# sections 的输出顺序（模板里章节的规范先后），glossary 之外不要随意重排
+SECTION_ORDER = {
+    "thesis": ("declaration", "authorization", "ai_statement", "abstract_zh", "abstract_en",
+               "toc", "references", "acknowledgement", "appendix"),
+    "journal": ("abstract_zh", "keywords", "abstract_en", "references"),
+}
+REQUIRED_BY_KIND = {
+    "thesis": ("declaration", "abstract_zh", "abstract_en", "toc", "references"),
+    # 期刊模板常不带「参考文献」标题（样稿直接列条目），所以只要求摘要与关键词
+    "journal": ("abstract_zh", "keywords"),
+}
 
 
 def sha256_of(path: Path) -> str:
@@ -137,18 +150,32 @@ def main(argv=None):
         print("E: 抽不到正文(Normal)或一级标题(Heading 1)样式；可能是扫描件或模板结构特殊", file=sys.stderr)
         return 1
 
-    text = "\n".join(p.text for p in doc.paragraphs)
+    # 逐段 strip 后再匹配：模板里的摘要/参考文献常带全角空格或前导空格
+    lines = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
     found = []
-    for key, pat in REQUIRED_MARKERS:
-        if re.search(pat, text):
+    for key, pat in MARKERS.items():
+        if any(re.search(pat, line) for line in lines):
             found.append(key)
-    missing = [k for k in REQUIRED_KEYS if k not in found]
+    required = REQUIRED_BY_KIND[a.kind]
+    missing = [k for k in required if k not in found]
     if missing:
         print(f"E: 模板缺少必需章节标记：{missing}", file=sys.stderr)
         return 1
 
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+
+    full_text = "\n".join(p.text for p in doc.paragraphs)
+    journal_rules = {}
+    m = re.search(r"不超过\s*(\d{2,4})\s*字", full_text)
+    if m:
+        journal_rules["abstract_max_chars"] = int(m.group(1))
+    m = re.search(r"(\d{3})\s*[~\-－—]\s*(\d{3})\s*字", full_text)
+    if m and "abstract_max_chars" not in journal_rules:
+        journal_rules["abstract_range"] = [int(m.group(1)), int(m.group(2))]
+    m = re.search(r"关键词\s*[（(]?\s*(\d)\s*[~\-—]\s*(\d)\s*个", full_text)
+    if m:
+        journal_rules["keywords_range"] = [int(m.group(1)), int(m.group(2))]
     base = out / "base.docx"
     if a.force or not base.exists():
         base.write_bytes(src.read_bytes())
@@ -158,6 +185,7 @@ def main(argv=None):
             "id": a.id,
             "label": a.label or a.id,
             "kind": a.kind,
+        "rules": journal_rules,
             "language": a.language,
             "format": "docx",
             "source": {"file": src.name, "sha256": sha256_of(src),
@@ -166,7 +194,7 @@ def main(argv=None):
         },
         "page": page,
         "styles": styles,
-        "sections": found,
+        "sections": [k for k in SECTION_ORDER[a.kind] if k in found],
         "rules": {
             "keywords_min": 3,
             "keywords_max": 5,

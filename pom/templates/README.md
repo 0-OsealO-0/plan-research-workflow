@@ -41,3 +41,22 @@ python pom/scripts/template_check.py --template pom/templates/seu-thesis-2025 --
 
 `template_check.py` 只证明「版式规格与结构件到位」，不证明内容合格；
 `pipeline.py` 的 gate 管主张/数字/引用，两者互不替代。
+
+## 已入册模板
+
+| id | 刊/用途 | 来源 | 状态 |
+|---|---|---|---|
+| `seu-thesis-2025` | 东南大学本科毕业论文 | 学校模板 docx（本地） | 抽取+渲染+自检 PASS 18/18 |
+| `aas` | 自动化学报（中文） | aas.net.cn 官方 Word 模板（for paper in Chinese1204.doc，转 docx） | 抽取+自检 PASS 15/15；摘要上限 200 字、关键词 3–5 |
+| `jme` | 机械工程学报（中文） | 机械工程学报中文版模板（mlvc.nuaa.edu.cn 转载，.doc 转 docx） | 抽取+自检 12/13；样板自身 6 关键词超上限，属样板问题不是抽取错误 |
+
+待取（不对着印象编）：
+- 电子学报：官网「下载中心」需登录/接口返回，未取到原件；
+- 计算机学报：未取到官方 Word 模板。
+取到后按同一流程 `template_import.py --kind journal` 入册。
+
+## 期刊硬约束的抽法与局限
+
+能从模板正文抽的：摘要字数（「不超过 200 字」「300~500 字」）、关键词个数（「3~5 个」）。
+抽不到、留在 `rules` 之外的：图注字号与线宽、三线表线型、公式编号、页眉页码、参考文献条目格式。
+`template_check.py` 只查抽得到的项；查不到的项不要假装查了。

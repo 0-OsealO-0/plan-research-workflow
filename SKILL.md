@@ -447,6 +447,22 @@ python scripts/check.py 提交版.docx --type course --citations-csv citations.c
   never hand-edit the docx and call the step done. If the two disagree, the
   Markdown that passed `check.py` is the manuscript and the docx is regenerated.
 
+## 出口路由（Export Routing）
+
+产出前先问一句「你投哪里」，再按下表选出口。**不要用期刊的格式交课程作业，也不要用课程模板投期刊。**
+
+| 交付物 | 判定信号 | 命令 | 校验 |
+|---|---|---|---|
+| 课程论文 / 课程设计报告 | 有课程/学院模板、无投稿目标 | `export_docx.py --template <模板>` | `check.py --type course` + `template_check.py` |
+| 学位论文（本科/研究生） | 学校学位论文模板 | `template_import.py` → `render_docx.py` | `template_check.py`（声明/AI 表/目录/关键词） |
+| 中文期刊 | 指定学报 | 学报 Word 模板 `template_import.py --kind journal` → `render_docx.py` | `template_check.py`（摘要字数/关键词/章节） |
+| 国际期刊 | IEEE / Elsevier / 其他 | `export_tex.py --template ieee\|elsevier` | `refs.bib` 可解析 + 外部编译 |
+| 国际期刊（Word 版） | 期刊给 Word 模板 | 同中文期刊 | 同上 |
+
+- 中文期刊稿**不要**走 `export_tex.py`：`paper.type=course` 会被拦，其他类型不会自动拦，靠人守。
+- 拿不到期刊模板时（下载中心要登录等），**不许照印象编版式**；要么请作者提供，要么按「模板待取」记录并只做内容门禁。
+- 已有内置模板：`pom/templates/seu-thesis-2025`（学位论文）、`aas`（自动化学报）、`jme`（机械工程学报）；`templates/README.md` 记录来源与抽取局限。
+
 ## Resource Timing Rules
 
 Before research:

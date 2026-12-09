@@ -41,12 +41,27 @@ def detect(dir_: Path):
         print("→ 下一步：先写 200 字摘要 + 3 条主张")
 
 
+
+ROUTE = """你投哪里？（先答这个，再决定导出路径）
+
+  课程论文 / 课程设计报告     → export_docx.py --template <学院/课程模板>
+  本科或研究生学位论文        → template_import.py 抽学校模板 → render_docx.py → template_check.py
+  中文期刊（有具体学报）      → 学报 Word 模板 template_import.py --kind journal → render_docx.py
+  国际期刊（IEEE/Elsevier）   → export_tex.py --template ieee|elsevier（本机无 LaTeX 时只出源码）
+
+中文期刊稿不要用 export_tex.py：paper.type=course 已拦，其他类型不会自动拦。
+"""
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=".")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--data")
+    ap.add_argument("--route", action="store_true")
     a = ap.parse_args()
+    if a.route:
+        print(ROUTE)
+        return 0
     if a.plan:
         print("最小路径：① 一句话问题 ② 三条可被反驳的主张 ③ 每条主张的证据位置 "
               "④ 400 字初稿 ⑤ 跑 gate，按 block 修")
