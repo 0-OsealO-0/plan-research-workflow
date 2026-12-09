@@ -1,4 +1,4 @@
-"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
+﻿"""replay.py — 「要点复现」基准：只拿 spec.yaml 重写，再和原文比。
 
 用法：
   python replay.py compare --spec spec.yaml --draft draft.md --original original.txt [--out report.md]
@@ -138,7 +138,8 @@ def main(argv=None):
     num_hit = 0
     num_miss = []
     for n in nums:
-        v = n.get("value")
+        # 兼容两种写法：{value: ...} 与裸字符串/数字
+        v = n.get("value") if isinstance(n, dict) else n
         if v is None:
             continue
         if isinstance(v, float):
@@ -150,8 +151,24 @@ def main(argv=None):
         else:
             num_miss.append(v)
 
+    # 章节名同义：复现稿把「总结」写成「结论」、「理论与实现」写成「方法与实现」不算缺章。
+    SECTION_ALIASES = {
+        "引言": ["引言", "前言", "背景", "introduction"],
+        "理论与实现": ["理论", "方法", "实现", "model", "method"],
+        "数值算例": ["数值", "算例", "实验", "结果", "experiment", "result"],
+        "实验": ["实验", "结果", "算例", "experiment", "result"],
+        "结论": ["结论", "总结", "conclusion"],
+        "总结": ["总结", "结论", "conclusion"],
+    }
+
+    def sec_hit(name: str) -> bool:
+        for cand in SECTION_ALIASES.get(name.strip(), [name]):
+            if flat(cand) in low:
+                return True
+        return False
+
     sections = [s for s in (spec.get("sections") or [])]
-    sec_miss = [s for s in sections if s.split()[0].lower() not in low and not is_boilerplate(s)]
+    sec_miss = [s for s in sections if not sec_hit(s) and not is_boilerplate(s)]
 
     dt, ot = norm(draft), norm(orig)
     sd, so = shingles(dt), shingles(ot)
