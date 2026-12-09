@@ -303,6 +303,38 @@ def t_render_docx(d):
 
 
 
+def t_render_tables(d):
+    """Markdown 表格必须渲染成 docx 表格（三线表），不能留竖线原文。"""
+    from docx import Document
+
+    root = SCRIPTS.parent
+    tpl = root / "templates" / "seu-thesis-2025"
+    if not (tpl / "base.docx").exists():
+        return
+    draft = d / "draft.md"
+    draft.write_text(
+        "# 第一章 引言\n\n正文一段。\n\n"
+        "表1-1\u3000示例表\n\n"
+        "| 维度 | 权重 | 说明 |\n"
+        "| --- | --- | --- |\n"
+        "| 功能 | 0.4 | 主功能 |\n"
+        "| 形态 | 0.3 | 形体语言 |\n",
+        encoding="utf-8",
+    )
+    out = d / "out.docx"
+    r = run(SCRIPTS / "render_docx.py", "--draft", draft, "--template", tpl, "--out", out)
+    assert r.returncode == 0, r.stdout + r.stderr
+    doc = Document(str(out))
+    body_tables = [t for t in doc.tables if t.rows and t.cell(0, 0).text == "维度"]
+    assert len(body_tables) == 1, f"期望 1 张正文表（模板自带封面表不计），实际 {len(body_tables)}"
+    tbl = body_tables[0]
+    assert len(tbl.rows) == 3, f"期望 3 行，实际 {len(tbl.rows)}"
+    assert tbl.cell(2, 2).text == "形体语言"
+    body = "\n".join(x.text for x in doc.paragraphs)
+    assert "| --- " not in body and "| 维度" not in body, "表体仍以竖线原文残留"
+    assert "tblBorders" in tbl._tbl.xml
+
+
 def t_figcheck_strict_claims(tmp):
     d = Path(tmp) / "fig"
     d.mkdir()
@@ -591,7 +623,7 @@ def main():
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
         t_repro_init, t_start_draft, t_start_data, t_start_none,
-        t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
+        t_render_tables, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

@@ -345,6 +345,50 @@ def main(argv=None):
             ps[j]._p.addprevious(par._p)
         return True
 
+    def add_md_table(block_lines, spec):
+        """Markdown 竖线表 → 三线表：上下粗线、表头下细线、无竖线、五号字。"""
+        from docx.enum.table import WD_TABLE_ALIGNMENT
+        from docx.enum.text import WD_ALIGN_PARAGRAPH
+        from docx.oxml import OxmlElement
+        from docx.oxml.ns import qn
+
+        def cells(t):
+            return [c.strip() for c in t.strip().strip("|").split("|")]
+
+        rows = [cells(b) for b in block_lines]
+        rows = [r for r in rows if not all(re.fullmatch(r":?-{2,}:?", c or "-") for c in r)]
+        if not rows:
+            return
+        ncol = max(len(r) for r in rows)
+        tbl = doc.add_table(rows=len(rows), cols=ncol)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        borders = OxmlElement("w:tblBorders")
+        for edge, sz in (("top", 12), ("bottom", 12)):
+            el = OxmlElement("w:" + edge)
+            el.set(qn("w:val"), "single"); el.set(qn("w:sz"), str(sz))
+            el.set(qn("w:color"), "000000"); el.set(qn("w:space"), "0")
+            borders.append(el)
+        for edge in ("left", "right", "insideV", "insideH"):
+            el = OxmlElement("w:" + edge)
+            el.set(qn("w:val"), "none")
+            borders.append(el)
+        tbl._tbl.tblPr.append(borders)
+        for ri, row in enumerate(rows):
+            for ci in range(ncol):
+                cell = tbl.cell(ri, ci)
+                cell.text = ""
+                par = cell.paragraphs[0]
+                run = par.add_run(row[ci] if ci < len(row) else "")
+                set_run_font(run, spec.get("latin"), spec.get("east_asia"), 10.5, True if ri == 0 else None)
+                par.alignment = WD_ALIGN_PARAGRAPH.CENTER if ri == 0 else WD_ALIGN_PARAGRAPH.LEFT
+        for ci in range(ncol):
+            tcpr = tbl.cell(0, ci)._tc.get_or_add_tcPr()
+            tcb = OxmlElement("w:tcBorders")
+            el = OxmlElement("w:bottom")
+            el.set(qn("w:val"), "single"); el.set(qn("w:sz"), "6"); el.set(qn("w:color"), "000000")
+            tcb.append(el)
+            tcpr.append(tcb)
+
     def add_h1_block(text):
         sp = h1
         par = doc.add_paragraph(style="Heading 1")
@@ -406,7 +450,11 @@ def main(argv=None):
             set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
             print("[WARN] 参考文献缺失：draft 无该节且未给 --citations", file=sys.stderr)
 
-    for raw in draft.read_text(encoding="utf-8-sig").splitlines():
+    raw_lines = draft.read_text(encoding="utf-8-sig").splitlines()
+    _i = 0
+    while _i < len(raw_lines):
+        raw = raw_lines[_i]
+        _i += 1
         line = raw.rstrip()
         mh = MD_HEAD.match(line)
         if mh:
@@ -437,6 +485,14 @@ def main(argv=None):
             set_para(par, sp)
             continue
         if in_toc or not line.strip():
+            continue
+        if line.strip().startswith("|") and _i < len(raw_lines) and re.match(r"^\s*\|[\s:\-|]+\|\s*$", raw_lines[_i]):
+            block = [line.strip()]
+            while _i < len(raw_lines) and raw_lines[_i].strip().startswith("|"):
+                block.append(raw_lines[_i].strip())
+                _i += 1
+            add_md_table(block, body_spec)
+            lines += 1
             continue
         mi = re.match(r"^!\[[^\]]*\]\(([^)]+)\)\s*$", line.strip())
         if mi:
