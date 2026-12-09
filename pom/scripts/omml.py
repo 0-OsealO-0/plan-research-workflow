@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """omml.py — 内置 LaTeX 子集 → OMML（Word 公式对象）。
 
 不依赖 pandoc / LibreOffice / Office：把 `$$...$$` 里常见的 LaTeX 子集
@@ -10,6 +10,8 @@ unsupported 集合报给调用方。
     xml 是 m:oMath 内部 XML（不含外层标签）；unsupported 是未识别命令名集合。
 """
 import re
+from pathlib import Path
+from typing import Optional
 
 GREEK = {
     "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε",
@@ -178,3 +180,29 @@ def to_omml(latex):
     p = _P(latex.strip())
     parts = p.seq()
     return "".join(parts), p.bad
+
+
+
+
+def to_omml_office(latex: str, xsl_path: Optional[Path] = None) -> str:
+    """latex2mathml → Office MML2OMML.XSL → OMML 内部片段（不含 m:oMath 外壳）。"""
+    from lxml import etree
+    import latex2mathml.converter as _conv
+
+    xsl = Path(xsl_path) if xsl_path else DEFAULT_XSL
+    if not xsl.exists():
+        raise FileNotFoundError(f"未找到 Office 样式表：{xsl}")
+    mathml = _conv.convert(latex)
+    parser = etree.XMLParser(resolve_entities=False, no_network=True)
+    doc = etree.fromstring(mathml.encode("utf-8"), parser)
+    transform = etree.XSLT(etree.parse(str(xsl)))
+    out = transform(doc)
+    root = out.getroot()
+    M_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+    om = root if root.tag == M_NS + "oMath" else root.find(".//" + M_NS + "oMath")
+    if om is None:
+        raise ValueError("OMML 转换没有产出 m:oMath")
+    return "".join(etree.tostring(ch, encoding="unicode") for ch in om)
+
+
+DEFAULT_XSL = Path(r"C:\Program Files\Microsoft Office\root\Office16\MML2OMML.XSL")

@@ -18,6 +18,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
 MD_HEAD = re.compile(r"^(#{1,3})\s+(.+)$")
 TOC_TITLE = re.compile(r"^目\s{2,}录$")
 TYPE_ZH = {"J": "J", "C": "C", "M": "M", "D": "D", "R": "R", "EB": "EB/OL", "S": "S"}
@@ -196,6 +199,71 @@ CAPTION_RE = re.compile(r"(图|表)\s*(\d+)\s*[-–—]\s*(\d+)")
 def norm_caption(text):
     """统一图/表编号空格：图1-2 / 图 1—2 → 图 1-2。"""
     return CAPTION_RE.sub(lambda m: f"{m.group(1)} {m.group(2)}-{m.group(3)}", text)
+
+
+def _fld(par, instr, result):
+    r = par.add_run()
+    b = OxmlElement("w:fldChar"); b.set(qn("w:fldCharType"), "begin")
+    i = OxmlElement("w:instrText"); i.set(qn("xml:space"), "preserve"); i.text = " " + instr.strip() + " "
+    s = OxmlElement("w:fldChar"); s.set(qn("w:fldCharType"), "separate")
+    tx = OxmlElement("w:t"); tx.text = result
+    e = OxmlElement("w:fldChar"); e.set(qn("w:fldCharType"), "end")
+    for el in (b, i, s, tx, e):
+        r._r.append(el)
+    return r
+
+
+def _bmk_start(name, bid):
+    el = OxmlElement("w:bookmarkStart"); el.set(qn("w:id"), str(bid)); el.set(qn("w:name"), name)
+    return el
+
+
+def _bmk_end(bid):
+    el = OxmlElement("w:bookmarkEnd"); el.set(qn("w:id"), str(bid))
+    return el
+
+
+def _seq_reset_chapters(doc):
+    n = 0
+    for par in doc.paragraphs:
+        try:
+            st = par.style.name
+        except Exception:  # noqa: BLE001
+            continue
+        if st.startswith("Heading") and re.match(r"^第[一二三四五六七八九十\d]+章", par.text.strip()):
+            _fld(par, "SEQ eq \\r 0 \\h", "")
+            n += 1
+    return n
+
+
+def _link_eq_refs(doc, skip, num2bm):
+    pat = re.compile(r"（(\d+)-(\d+)）")
+    linked = 0
+    for par in doc.paragraphs:
+        if par._p in skip:
+            continue
+        for run in list(par.runs):
+            txt = run.text or ""
+            m = pat.search(txt)
+            if not m:
+                continue
+            key = f"{m.group(1)}-{m.group(2)}"
+            if key not in num2bm:
+                continue
+            before, after = txt[:m.start()], txt[m.end():]
+            run.text = before
+            hl = OxmlElement("w:hyperlink"); hl.set(qn("w:anchor"), num2bm[key])
+            fld = OxmlElement("w:fldSimple"); fld.set(qn("w:instr"), f" REF {num2bm[key]} \\h ")
+            r = OxmlElement("w:r"); tx = OxmlElement("w:t"); tx.text = m.group(0); r.append(tx); fld.append(r); hl.append(fld)
+            run._r.addnext(hl)
+            if after:
+                r2 = OxmlElement("w:r"); t2 = OxmlElement("w:t"); t2.text = after; r2.append(t2)
+                for rpr in run._r.findall(qn("w:rPr")):
+                    r2.insert(0, rpr)
+                hl.addnext(r2)
+            linked += 1
+            break
+    return linked
 
 
 def set_run_font(run, latin, east_asia, size_pt, bold):
@@ -594,6 +662,8 @@ def main(argv=None):
     ap.add_argument("--strip-comments", action="store_true", help="清掉模板自带批注（右侧批注框）")
     ap.add_argument("--update-toc", action="store_true", help="渲染后用 Word COM 更新目录与域（需已安装 Word）")
     ap.add_argument("--skip-toc", action="store_true", help="不插目录域（调试用）")
+    ap.add_argument("--math", choices=["auto", "text", "office"], default="auto",
+                    help="公式转换策略：auto=内置子集（默认）；office=latex2mathml+Office XSL；text=纯文本")
     a = ap.parse_args(argv)
 
     try:
@@ -877,6 +947,7 @@ def main(argv=None):
         return cn.index(v)
 
     eq_map, eq_seq, eq_live, cur_ch = {}, {}, {}, [0]
+    num2bm, _eq_paras = {}, []
     for _ln in draft_text.splitlines():
         _lm = MD_HEAD.match(_ln)
         if _lm and len(_lm.group(1)) == 1:
@@ -976,7 +1047,11 @@ def main(argv=None):
             from docx.enum.text import WD_TAB_ALIGNMENT
             _k = cur_ch[0] or 1
             eq_live[_k] = eq_live.get(_k, 0) + 1
+            _label = (meq.group(1) or "").strip()
+            _bm = ("eq_" + re.sub(r"[^A-Za-z0-9_]", "_", _label)) if _label else f"eq_n{_k}_{eq_live[_k]}"
             num = f"{_k}-{eq_live[_k]}"
+            if _label:
+                num2bm[num] = _bm
             par = doc.add_paragraph(style="Normal")
             pf = par.paragraph_format
             pf.first_line_indent = Pt(0)
@@ -985,7 +1060,15 @@ def main(argv=None):
             pf.tab_stops.add_tab_stop(cw, WD_TAB_ALIGNMENT.RIGHT)
             _expr = meq.group(2)
             _omml = None
-            if "\\" in _expr:
+            if a.math == "office" and "\\" in _expr:
+                try:
+                    from omml import to_omml_office
+                    from docx.oxml import parse_xml as _px
+                    from docx.oxml.ns import nsdecls as _nd
+                    _omml = _px("<m:oMath %s>%s</m:oMath>" % (_nd("m"), to_omml_office(_expr)))
+                except Exception as _e:  # noqa: BLE001
+                    print(f"[math] office 转换失败，回退内置子集：{_e}", file=sys.stderr)
+            if _omml is None and "\\" in _expr:
                 try:
                     import sys as _sys
                     from omml import to_omml
@@ -1004,8 +1087,16 @@ def main(argv=None):
             else:
                 r1 = par.add_run("\t" + _expr)
                 set_run_font(r1, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
-            r2 = par.add_run("\t（" + num + "）")
-            set_run_font(r2, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            _bid = 70000 + len(_eq_paras) + 1
+            par._p.append(_bmk_start(_bm, _bid))
+            rp = par.add_run("\t（" + f"{_k}-")
+            set_run_font(rp, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            rf = _fld(par, "SEQ eq \\* ARABIC \\* MERGEFORMAT", str(eq_live[_k]))
+            set_run_font(rf, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            rc = par.add_run("）")
+            set_run_font(rc, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+            par._p.append(_bmk_end(_bid))
+            _eq_paras.append(par._p)
             lines += 1
             continue
         par = doc.add_paragraph(style="Normal")
@@ -1060,6 +1151,10 @@ def main(argv=None):
         add_page_number_footer(sec)
     _drop_empty_headings(doc)
     _fix_pagination(doc, rules)
+    _nreset = _seq_reset_chapters(doc)
+    _nlink = _link_eq_refs(doc, set(_eq_paras), num2bm)
+    if num2bm:
+        print(f"[math] 章节复位 {_nreset} 处，公式引用内链 {_nlink} 处")
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))

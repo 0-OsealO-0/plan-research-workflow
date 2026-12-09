@@ -101,6 +101,10 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 - 要被正文引用的公式加标签：`$$[loss] L = Σx + b $$`，正文写 `@eq:loss`，渲染成 `（5-1）`；标签可任意英文/数字/下划线。
 - 公式含 `\` 时走内置 LaTeX 子集转 **OMML 公式对象**（Word 里可双击编辑）：支持 `\frac`、`^`/`_`、`\sqrt`、`\sum`/`\int`、希腊字母、`\times` 等常用算子；不支持的命令（如 `\ceil`）**原样保留在公式里并打印「未支持命令」**，不猜。
 - 不含 `\` 的公式仍按 Unicode 纯文本写入（`Σ`、`√`、`×`），保证任何机器都能出稿。
+- 编号是 **Word `SEQ` 域**（`SEQ eq \* ARABIC`）：增删公式、右键「更新域」后自动重排；每章章首插了 `SEQ eq \r 0 \h` 复位字段，公式序列按章从 1 开始。
+- `@eq:标签` 渲染成**可点击的 REF 域**（跳转到该公式的书签），Word 里是链接不是死文本。
+- 需要矩阵、多行对齐这类内置子集覆盖不到的写法，加 `--math office`：走 `latex2mathml` + Office 的 `MML2OMML.XSL`（本机 Office16 自带），失败会回退内置子集并在 stderr 说明原因；未装 `latex2mathml` 时该开关不可用。
+- 已验证：`--math office` 能把 `\begin{matrix}` 转成 `m:m` 矩阵对象；内置子集遇到 `\begin` 会明确报警而不是猜。
 
 ## 这些检查管不到的事
 
