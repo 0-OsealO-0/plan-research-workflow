@@ -88,8 +88,12 @@ rules:
   headings_numbered: true
   toc: false
   cover: false
+  allowed_extra_sections:
+  - 作者贡献
+  - 数据可用性
   note: rules 只是能从模板里读到/说明书里写明的硬约束；字体缺失项留 null，不猜。
 unmapped_roles:
 - title
 - ref
 - caption
+

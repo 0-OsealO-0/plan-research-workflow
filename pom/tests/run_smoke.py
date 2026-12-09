@@ -330,6 +330,27 @@ def t_pipeline_strict_claims(tmp):
     assert p.returncode == 1, p.stdout + p.stderr
 
 
+def t_template_extra_sections(tmp):
+    from docx import Document
+    tp = tmp / "tpl"
+    tp.mkdir()
+    (tp / "template.yaml").write_text(
+        "template: {id: t, kind: journal, language: zh, format: docx}\n"
+        "page: {width_cm: 21.59, height_cm: 27.94, margins_cm: {left: 3.17, right: 3.17, top: 2.54, bottom: 2.54}}\n"
+        "rules: {allowed_extra_sections: [作者贡献], keywords_min: 3, keywords_max: 5}\n", encoding="utf-8")
+    d = Document()
+    d.add_paragraph("摘要")
+    d.add_paragraph("关键词：设计；信任；低空")
+    d.add_paragraph("作者贡献", style="Heading 1")
+    d.add_paragraph("数据可用性", style="Heading 1")
+    dp = tmp / "d.docx"
+    d.save(dp)
+    p = run(SCRIPTS / "template_check.py", "--docx", dp, "--template", tp, "--strict")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "WARN 额外节 [未在 allowed_extra_sections]: 数据可用性" in p.stdout, p.stdout
+    assert "作者贡献" not in [ln for ln in p.stdout.splitlines() if ln.startswith("WARN")], p.stdout
+
+
 def t_compliance(tmp):
     good = tmp / "good.yaml"
     good.write_text(
@@ -375,7 +396,7 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance,
+        t_repro_init, t_compliance, t_template_extra_sections,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
@@ -397,3 +418,5 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+

@@ -49,6 +49,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--template", required=True)
     ap.add_argument("--docx", required=True)
+    ap.add_argument("--strict", action="store_true", help="白名单外的额外一级节报警")
     a = ap.parse_args(argv)
 
     tpath = Path(a.template) / "template.yaml"
@@ -110,7 +111,7 @@ def main(argv=None):
     lines = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
     meta = t.get("template") or {}
     kind = meta.get("kind") or t.get("kind") or "thesis"
-    rules = meta.get("rules") or t.get("rules") or {}
+    rules = {**(t.get("rules") or {}), **(meta.get("rules") or {})}
 
     kw_line = next((x for x in lines if re.match(r"^关\s*键\s*词", x)), None)
     lo, hi = rules.get("keywords_min", 3), rules.get("keywords_max", 5)
@@ -181,6 +182,20 @@ def main(argv=None):
     ordered = sorted(found, key=lambda k: positions[k])
     expect = [k for k in (t.get("sections") or []) if k in found]
     check("章节顺序", ordered == expect, f"{ordered} vs {expect}")
+
+    # 额外一级节：模板可用 rules.allowed_extra_sections 声明白名单；--strict 时白名单外的报警
+    allowed = set(rules.get("allowed_extra_sections") or [])
+    headings = [p.text.strip() for p in doc.paragraphs
+                if p.style is not None and p.style.name in ("Heading 1", "标题 1") and p.text.strip()]
+    CHAPTER = re.compile(r"^(第[一二三四五六七八九十百]+章|附录|参考文献)")
+    known = [txt for txt in headings
+             if any(re.search(pat, txt) for pat in MARKER.values()) or CHAPTER.match(txt)]
+    extras = [txt for txt in headings if txt not in known]
+    if a.strict and extras:
+        for txt in extras:
+            if txt not in allowed:
+                print(f"WARN 额外节 [未在 allowed_extra_sections]: {txt}")
+        print(f"INFO 额外一级节 {len(extras)} 个；白名单 {sorted(allowed) if allowed else '空'}")
 
     fails = [i for i in items if not i[1]]
     for name, ok, detail in items:
