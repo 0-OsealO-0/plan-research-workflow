@@ -99,11 +99,51 @@ def parse_args(argv):
     c.add_argument("--draft", required=True)
     c.add_argument("--original", required=True)
     c.add_argument("--out")
+    s = sub.add_parser("spec-check")
+    s.add_argument("--spec", required=True)
     return ap.parse_args(argv)
+
+
+REPRO_FIELDS = {
+    "hardware": ["cpu", "处理器", "核心", "内存", "xeon", "hygon", "tib"],
+    "mpi": ["mpi", "mpich", "open mpi", "编译器", "gcc"],
+    "boundary": ["cpml", "pml", "吸收", "层数"],
+    "excitation": ["入射", "极化", "平面波", "激励"],
+    "observation": ["探针", "观测", "采样", "位置"],
+}
+
+
+def spec_check(spec) -> list[str]:
+    """spec 是否收录「别人据此能否复现」的最小条件集（第五轮判 FAIL 的直接教训）。"""
+    text = str(spec).lower()
+    missing = []
+    if len(spec.get("claims") or []) < 3:
+        missing.append("claims < 3")
+    if len(spec.get("sections") or []) < 3:
+        missing.append("sections < 3")
+    if len(spec.get("key_numbers") or []) < 5:
+        missing.append("key_numbers < 5")
+    if len(spec.get("figures") or []) + len(spec.get("tables") or []) < 2:
+        missing.append("figures+tables < 2")
+    for field, kws in REPRO_FIELDS.items():
+        if not any(k in text for k in kws):
+            missing.append(f"repro.{field}")
+    return missing
 
 
 def main(argv=None):
     a = parse_args(argv)
+    if a.cmd == "spec-check":
+        if not Path(a.spec).exists():
+            print(f"E: 找不到 {a.spec}", file=sys.stderr)
+            return 2
+        spec = yaml.safe_load(Path(a.spec).read_text(encoding="utf-8-sig")) or {}
+        miss = spec_check(spec)
+        if miss:
+            print("INCOMPLETE: " + ", ".join(miss))
+            return 1
+        print("OK: spec 含主张/章节/数字/图表/复现条件")
+        return 0
     if a.cmd != "compare":
         print("E: 只实现了 compare", file=sys.stderr)
         return 2

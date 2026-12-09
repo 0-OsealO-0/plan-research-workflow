@@ -1,4 +1,4 @@
-﻿# 复现基准协议（replay protocol）
+# 复现基准协议（replay protocol）
 
 目的：测「从要点到成稿」的信息损耗，而不是格式合规。做法是拿一篇真论文，只给提取出的要点，重写一遍，再和原文比。
 
@@ -94,3 +94,18 @@
 用 `zh-fixture`（含「1 250 MPa」「±0.3」「3.5×10⁴」类写法）测，修掉三处真问题：
 ① 空格千分位（1 250 → 1250）；② Markdown 标题里的 3.1/3.2 被当数据；③ 表格行判据过宽（正文一句话含 6 个数字被整行丢弃）。
 仍未解决：中文期刊真稿样本拿不到（CNKI/万方/维普此前均被拦），目前只有夹具验证，不能声称「中文稿可用」。
+
+## spec 完整性检查（2026-12-09 第五轮后）
+
+第五轮判 FAIL 的一条根因：spec 只收了主张与数字，没要求收「别人据此能否复现」的条件集。现已加检查：
+
+```bash
+python scripts/replay.py spec-check --spec replay/<id>/spec.yaml
+# OK / INCOMPLETE: repro.hardware, repro.mpi …
+```
+
+`repro` 五类必收：`hardware`（CPU/核数/内存）、`mpi`（MPI 实现与版本/编译器）、`boundary`（CPML/PML 层数等）、
+`excitation`（入射/极化/波形）、`observation`（探针/采样位置）。缺任一类即 exit 1。
+
+实测：五轮 spec **全部 INCOMPLETE**——前四轮缺 5 类、第五轮缺 `hardware`。说明这条规则不是摆设：
+此前机器判 PASS 的稿子，spec 本身就不足以复现。
