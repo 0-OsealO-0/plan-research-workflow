@@ -272,6 +272,7 @@ def t_pdf2txt(d):
 
 
 def t_render_docx(d):
+    from docx import Document
     root = SCRIPTS.parent
     tpl = root / "templates" / "seu-thesis-2025"
     if not (tpl / "base.docx").exists():
@@ -300,6 +301,11 @@ def t_render_docx(d):
     c = run(SCRIPTS / "template_check.py", "--docx", out, "--template", tpl)
     assert c.returncode == 0, c.stdout + c.stderr
     assert "PASS" in c.stdout
+    doc = Document(str(out))
+    text = "\n".join(x.text for x in doc.paragraphs)
+    assert "第一章 引言" in text, "第一章标题被拼接吞掉"
+    assert not [x for x in doc.paragraphs
+                if x.style.name.startswith("Heading") and not x.text.strip()], "存在空标题段"
 
 
 

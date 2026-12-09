@@ -448,12 +448,27 @@ def _splice_zones(target, scratch):
             el.getparent().remove(el)
         if sa is None or sb is None:
             continue
-        for el in list(scratch.element.body)[sa + 1:sb]:
+        _start = sa if replace_anchor else sa + 1
+        for el in list(scratch.element.body)[_start:sb]:
             new = _copy.deepcopy(el)
             _remap_rels(new, scratch.part, target.part)
             eb.addprevious(new)
             moved += 1
     return moved
+
+
+def _drop_empty_headings(doc):
+    """底版里用作分隔的空标题会在目录里生成空条目，删掉。"""
+    n = 0
+    for p in list(doc.paragraphs):
+        try:
+            style = p.style.name if p.style is not None else ""
+        except Exception:  # noqa: BLE001
+            continue
+        if style.startswith("Heading") and not p.text.strip():
+            p._p.getparent().remove(p._p)
+            n += 1
+    return n
 
 
 def _trim_tail(doc, keep_appendix=False):
@@ -466,8 +481,9 @@ def _trim_tail(doc, keep_appendix=False):
         for el in list(doc.element.body)[ai + 1:ti]:
             el.getparent().remove(el)
         if not keep_appendix:
+            ea.getparent().remove(ea)
             ph = doc.add_paragraph("（本论文无附录）", style="Normal")
-            ea.addnext(ph._element)
+            doc.element.body.append(ph._element)
     ti, et = _find_anchor(doc, r"^致\s{2,}谢")
     if ti is None:
         return
@@ -1013,12 +1029,17 @@ def main(argv=None):
                 anchored = True
                 if need_toc:
                     _ensure_toc_field(doc)
+                    for _p in doc.paragraphs:
+                        if TOC_TITLE.match(_p.text.strip()):
+                            _p.style = doc.styles["Normal"]
+                            break
                 print(f"[anchored] 保留模板前置件，拼接 {n} 个正文元素")
         except Exception as e:  # noqa: BLE001
             print(f"[WARN] anchored 拼接失败，退回整篇重建：{e}", file=sys.stderr)
 
     if not anchored:
         add_page_number_footer(sec)
+    _drop_empty_headings(doc)
     _fix_pagination(doc, rules)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
