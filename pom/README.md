@@ -31,6 +31,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/simcheck.py` | 仿真六项检查 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/numbers2results.py` | 正文数字候选抽取（`--out`） |
+| `scripts/export_tex.py` | citations.csv → refs.bib + LaTeX 骨架（`--template`、`--title`、`--out`） |
 | `scripts/ledger2yaml.py` | 账本→claims 片段 |
 | `scripts/help.py` | 体检/建骨架（`--dir`、`--data`） |
 | `scripts/acceptance.py` | 一键验收（`--json`） |

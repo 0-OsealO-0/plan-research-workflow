@@ -1,3 +1,3 @@
-id,doi_or_url,verified_by,supports
-1,https://doi.org/10.1000/example,lead,C1
-2,https://example.org/paper,"",C2
+id,authors,year,title,venue,doi_or_url,page,verified_by,verified_on,supports,type,volume_issue,place,publisher,accessed
+1,"Jiang Y; Li X",2025,Integrated Sensing and Communication for Low Altitude Economy,IEEE Communications Magazine,10.1109/mcom.001.2400685,72-78,lead,2026-11-21,C1,J,63(12),,,
+2,"Wang Z",2024,低空飞行器悬停仿真与验证方法,某学报,10.1000/example2,1-9,,,C2,J,12(3),,,

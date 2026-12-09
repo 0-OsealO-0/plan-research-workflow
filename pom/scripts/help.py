@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """help.py — 三入口。零基础第一条命令就能跑。
 
 用法: python help.py [--dir <稿件目录>]

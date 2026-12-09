@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """bench.py — 一条命令跑 pom 的全部检查器，出 PASS/FAIL 表。
 
 用法: python pom/scripts/bench.py
@@ -58,6 +58,8 @@ def main():
         ("simcheck", [SCRIPTS / "simcheck.py", GOOD / "paper.yaml"]),
         ("tone-hint", [SCRIPTS / "tone-hint.py", GOOD / "draft.md"]),
         ("numbers2res", [SCRIPTS / "numbers2results.py", GOOD / "draft.md", "--out", Path(tmp) / "cand.md"]),
+        ("export_tex", [SCRIPTS / "export_tex.py", "--citations", GOOD / "citations.csv",
+                        "--draft", GOOD / "draft.md", "--title", "good", "--out", Path(tmp) / "tex"]),
         ("doc_check", [SCRIPTS / "doc_check.py"]),
         ("pom schema", [SCRIPTS / "pom.py", "schema", GOOD / "paper.yaml"]),
         ("pom view", [SCRIPTS / "pom.py", "view", GOOD / "paper.yaml"]),

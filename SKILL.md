@@ -1,4 +1,4 @@
----
+﻿---
 name: plan-research-workflow
 description: >-
   Turn a paper, thesis, course project, research question, proposal,
@@ -624,7 +624,8 @@ Before final submission:
 python pom/scripts/help.py --dir <稿件目录>
 python pom/scripts/pom.py migrate --ledger <主张账本.md> --citations <citations.csv> --draft <稿.md> --out paper.yaml
 python pom/scripts/pipeline.py paper.yaml --draft <稿.md>
-python pom/scripts/acceptance.py    # 一键验收：冒烟 13 条 + 基准 11 项 + 合成用例
+python pom/scripts/export_tex.py --citations <citations.csv> --draft <稿.md> --template ieee --out out/   # refs.bib + LaTeX 骨架
+python pom/scripts/acceptance.py    # 一键验收：冒烟 14 条 + 基准 12 项 + 合成用例
 ```
 
-现状：`pom/tests/run_smoke.py` 13/13、`pom/scripts/bench.py` 11 项 env_errors=0、`acceptance.py` 7/7 通过。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。
+现状：`pom/tests/run_smoke.py` 14/14、`pom/scripts/bench.py` 12 项 env_errors=0、`acceptance.py` 7/7 通过。`export_tex.py` 只出骨架与 `.bib`，不迁正文；本机无 LaTeX，未做真实编译验证。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。

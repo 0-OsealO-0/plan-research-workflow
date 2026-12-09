@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """run_smoke.py — pom 子包冒烟测试（不依赖 pytest）。
 
 用法: python pom/tests/run_smoke.py；退出码 0 全绿，1 有失败。
@@ -101,6 +101,19 @@ def t_numbers2results(tmp):
     assert "候选" in txt and "MPa" in txt, txt[:200]
 
 
+def t_export_tex(tmp):
+    out = Path(tmp) / "tex"
+    p = run(SCRIPTS / "export_tex.py", "--citations", MIG / "citations.csv", "--draft", MIG / "draft.md",
+            "--title", "t", "--out", out)
+    assert p.returncode == 0, p.stdout + p.stderr
+    bib = (out / "refs.bib").read_text(encoding="utf-8")
+    assert bib.count("@article") == 2, bib
+    assert "verified_by 空" in p.stdout or "未核验" in p.stdout, p.stdout
+    tex = (out / "main.tex").read_text(encoding="utf-8")
+    assert "\\documentclass" in tex and "\\bibliography{refs}" in tex and "\\title{t}" in tex, tex[:300]
+    assert (out / "EXPORT-NOTES.md").exists()
+
+
 def t_doc_check(tmp):
     p = run(SCRIPTS / "doc_check.py")
     assert p.returncode == 0, p.stdout + p.stderr
@@ -151,7 +164,7 @@ def t_walkthrough(tmp):
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
-        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_doc_check,
+        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough,
     ]
     failed = 0
