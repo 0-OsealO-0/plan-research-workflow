@@ -1,0 +1,10 @@
+# W6 合流回归用例：指向本机真实稿（路径不进仓库快照，只存计数）
+cases:
+  chen:
+    pom: D:/30139/DSH/plan-workspace/audits/seu-bs-chen-2024/paper.yaml
+    draft: D:/30139/DSH/plan-workspace/audits/seu-bs-chen-2024/draft.md
+    template: C:/Users/30139/.skills-manager/skills/plan-research-workflow/pom/templates/seu-thesis-2025
+  evtol:
+    pom: D:/30139/DSH/大一上/低空经济eVTOL设计/paper.yaml
+    draft: D:/30139/DSH/大一上/低空经济eVTOL设计/draft_v3_seu.md
+    template: C:/Users/30139/.skills-manager/skills/plan-research-workflow/pom/templates/seu-thesis-2025

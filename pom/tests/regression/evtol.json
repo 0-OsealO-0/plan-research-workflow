@@ -1,0 +1,15 @@
+{
+ "pom": "D:\\30139\\DSH\\大一上\\低空经济eVTOL设计\\paper.yaml",
+ "draft": "D:\\30139\\DSH\\大一上\\低空经济eVTOL设计\\draft_v3_seu.md",
+ "template": "C:\\Users\\30139\\.skills-manager\\skills\\plan-research-workflow\\pom\\templates\\seu-thesis-2025",
+ "gate": {
+  "exit": 0,
+  "block": 0,
+  "report": 1
+ },
+ "compliance": {
+  "exit": 0,
+  "block": 1,
+  "report": 1
+ }
+}
