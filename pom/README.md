@@ -12,7 +12,8 @@ python pom/scripts/pipeline.py paper.yaml --draft <稿.md>   # schema→gate→�
 
 ```bash
 python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (7/7 cases)
-python pom/scripts/bench.py               # 12 项检查器 + good/bad + 7 条 strict/F5/F6/sim 回归
+python pom/scripts/repro_init.py --dir <稿件目录>   # 生成 repro/ 最小可复现包
+python pom/scripts/bench.py               # 12 项检查器 + good/bad + 8 条 strict/F5/F6/sim/图规范回归
 python pom/tests/run_smoke.py             # 冒烟 24 条
 python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实现是否一致
 ```
@@ -31,7 +32,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
 | `scripts/doctor.py` | 稿件目录体检 |
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
-| `scripts/figcheck.py` | 图检查（`--base`）；`--strict-claims` 把空 `caption_claim` 升为 block，默认只 report |
+| `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
 | `scripts/simcheck.py` | 仿真六项检查 |
 | `scripts/tone-hint.py` | 语言层提示（只报不拦） |
 | `scripts/tone-report.py` | 语言报告：信息密度 + 五类句式 + 声音对照（恒 0，不给分数） |
@@ -44,6 +45,7 @@ python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实�
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
+| `scripts/repro_init.py` | 生成最小可复现包 `repro/`（README/env.txt/run.sh/run.ps1/seeds.py/manifest.json；`--force` 才覆盖） |
 | `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
 | `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号）；`--cover` 缺省跟随 `rules.cover`，期刊模板可显式 `--cover 0` |
 | `scripts/template_check.py` | 校验成稿符合模板规格（页面/样式/关键词/章节/摘要字数） |

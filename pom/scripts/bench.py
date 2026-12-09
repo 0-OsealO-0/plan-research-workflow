@@ -91,6 +91,8 @@ def regression_bench():
         ("sim missing 1", [sc, SIM_MISSING / "paper.yaml"], 0, 0, 1,
          ["[REPORT] S1 M1: 缺 1 项: ['bc']"]),
         ("sim complete", [sc, SIM_COMPLETE / "paper.yaml"], 0, 0, 0, []),
+        ("figspec F8-F11", [fg, FIX / "figspec" / "paper.yaml", "--base", FIX / "figspec"], 0, 0, 4,
+         ["F8 spec_bad", "F9 spec_bad", "F10 spec_bad", "F11 spec_bad"]),
     ]
     print(f"\n{'regression':<22}{'exit':>6}{'block':>7}{'report':>8}  result")
     ok_all = True

@@ -22,9 +22,19 @@ FLAG_RE = re.compile(r"(--[a-z][a-z0-9-]+)")
 SCRIPT_RE = re.compile(r"([A-Za-z0-9_-]+\.py)")
 
 
+def _qualified(text: str, start: int) -> bool:
+    """`repro/seeds.py` 这类带目录前缀的引用不属于 pom/scripts，不参与脚本存在性检查。"""
+    import re as _re
+    pre = text[max(0, start - 40):start]
+    m = _re.search(r"([A-Za-z0-9_-]+)[/\\]$", pre)
+    return bool(m) and m.group(1) not in {"scripts", "tests"}
+
+
 def check_doc(doc: Path, problems: list):
     text = doc.read_text(encoding="utf-8")
     for m in SCRIPT_RE.finditer(text):
+        if _qualified(text, m.start()):
+            continue
         name = m.group(1)
         if name in SKIP:
             continue
@@ -57,7 +67,7 @@ def check_doc(doc: Path, problems: list):
 
 def check_table(problems: list):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    listed = set(SCRIPT_RE.findall(readme))
+    listed = {m.group(1) for m in SCRIPT_RE.finditer(readme) if not _qualified(readme, m.start())}
     actual = {p.name for p in SCRIPTS.glob("*.py")} - SKIP - {"__init__.py"}
     missing = sorted(actual - listed)
     if missing:

@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """run_smoke.py — pom 子包冒烟测试（不依赖 pytest）。
 
 用法: python pom/tests/run_smoke.py；退出码 0 全绿，1 有失败。
@@ -330,11 +330,27 @@ def t_pipeline_strict_claims(tmp):
     assert p.returncode == 1, p.stdout + p.stderr
 
 
+def t_repro_init(tmp):
+    d = tmp / "proj"
+    d.mkdir()
+    (d / "paper.yaml").write_text("claims: []\n", encoding="utf-8")
+    p = run(SCRIPTS / "repro_init.py", "--dir", d)
+    assert p.returncode == 0, p.stdout + p.stderr
+    for name in ("README.md", "env.txt", "run.sh", "run.ps1", "seeds.py", "manifest.json"):
+        assert (d / "repro" / name).exists(), f"缺 {name}"
+    assert (d / "repro" / "out").is_dir() and (d / "repro" / "logs").is_dir()
+    p2 = run(SCRIPTS / "repro_init.py", "--dir", d)
+    assert p2.returncode == 2, "无 --force 时不应覆盖"
+    p3 = run(SCRIPTS / "repro_init.py", "--dir", d, "--force")
+    assert p3.returncode == 0, p3.stdout + p3.stderr
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
+        t_repro_init,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

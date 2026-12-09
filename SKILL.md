@@ -464,7 +464,9 @@ python scripts/check.py 提交版.docx --type course --citations-csv citations.c
 - 已有内置模板：`pom/templates/seu-thesis-2025`（学位论文）、`aas`（自动化学报）、`jme`（机械工程学报）；`templates/README.md` 记录来源与抽取局限。
 - 期刊模板与学位模板的差异：`render_docx.py` 默认读 `template.yaml` 的 `rules.cover` / `rules.toc` 决定加不加封面、目录，`--cover 0|1` 才显式覆盖。`aas`/`jme` 两项都置 false（期刊无封面目录，渲染器与 `template_check.py` 都按「嵌套 `template.rules` 覆盖顶层 `rules`」合并读取）。`aes`（电子学报）/`jsc`（计算机学报）目前只有二手规格、无 Word 底版，`template_check.py` 只能查关键词/双栏/盲评等声明项。
 - 中文摘要字数：`template_check.py` 从「摘要」段开始向后累积正文（遇到下一个标题或「关键词/ABSTRACT/中图分类号」止），不再只认同行写法；只查模板声明的 `abstract_range` / `abstract_max_chars`，没声明就不查。
-- 图-主张绑定：`figcheck.py --strict-claims` 把空 `caption_claim` 从 report 升为 block（默认只 report）；`pipeline.py --strict-claims` 透传，且 `report.md` 的修复命令会带同一开关。F6 只有生成脚本存在、并且脚本正文里出现该图文件名时，才算有溯源。
+- 图-主张绑定：`figcheck.py --strict-claims` 把空 `caption_claim` 从 report 升为 block（默认只 report）；`pipeline.py --strict-claims` 透传
+- 图表规范（W4）：`figcheck` 的 F8 成图宽 >170 mm、F9 最小字号 <7 pt、F10 最小线宽 <0.5 pt、F11 红绿同图，均只 report；阈值走 `paper.yaml` 的 `figure_spec`（`max_width_mm`/`min_font_pt`/`min_stroke_pt`）。判定是启发式：网格线也算线宽、图例色也算配色，报出来要人看
+- 可复现包：`python pom/scripts/repro_init.py --dir <项目>` 生成 `repro/`（README、env.txt、run.sh/run.ps1、seeds.py、manifest.json），只搭骨架，不替你补实验设置，且 `report.md` 的修复命令会带同一开关。F6 只有生成脚本存在、并且脚本正文里出现该图文件名时，才算有溯源。
 - LaTeX 出口：`export_tex.py --template ieee|elsevier|zh`；`zh` 用 `ctexart` + `gbt7714-numerical`，本机无 TeX 工具链时只保证结构正确、不保证可编译。
 
 ## Resource Timing Rules
@@ -645,7 +647,7 @@ python pom/scripts/help.py --dir <稿件目录>
 python pom/scripts/pom.py migrate --ledger <主张账本.md> --citations <citations.csv> --draft <稿.md> --out paper.yaml
 python pom/scripts/pipeline.py paper.yaml --draft <稿.md> [--strict-claims]
 python pom/scripts/export_tex.py --citations <citations.csv> --draft <稿.md> --template ieee|elsevier|zh --out out/   # refs.bib + LaTeX 骨架
-python pom/scripts/acceptance.py    # 一键验收：冒烟 24 条 + 基准 12 检查器（含 7 条 strict/F5/F6/sim 回归）+ 7 个 case
+python pom/scripts/acceptance.py    # 一键验收：冒烟 25 条 + 基准 12 检查器（含 8 条 strict/F5/F6/sim/图规范回归）+ 7 个 case
 ```
 
 `ledger2yaml.py` 从旧账本的「支撑类型」和「证据位置」两格合并取 `[n]` 引文：只写一格也算，两格都空才算没引文；`support_note` 保留原格文字。

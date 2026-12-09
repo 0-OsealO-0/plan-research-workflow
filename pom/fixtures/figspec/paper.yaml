@@ -1,0 +1,21 @@
+﻿claims:
+- id: C1
+  text: 占位主张
+  support: analysis
+  evidence:
+    citations: []
+    sections: []
+    results: []
+figures:
+- id: spec_good
+  file: spec_good.svg
+  caption: 合格图（80 mm、8 pt、0.8 pt、蓝橙）
+  caption_claim: C1
+  generator:
+    script: plot.py
+- id: spec_bad
+  file: spec_bad.svg
+  caption: 超版心、字号线宽不足、红绿同图
+  caption_claim: C1
+  generator:
+    script: plot.py

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="60mm" viewBox="0 0 80 60">
+  <rect x="2" y="2" width="76" height="56" fill="none" stroke="#1f77b4" stroke-width="0.8"/>
+  <line x1="6" y1="20" x2="74" y2="20" stroke="#ff7f0e" stroke-width="0.8"/>
+  <text x="10" y="40" font-size="8pt" fill="#1f77b4">good</text>
+</svg>
