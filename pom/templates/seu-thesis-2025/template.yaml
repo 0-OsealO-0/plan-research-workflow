@@ -114,8 +114,8 @@ sections:
 - abstract_en
 - toc
 - references
-- acknowledgement
 - appendix
+- acknowledgement
 rules:
   keywords_min: 3
   keywords_max: 5

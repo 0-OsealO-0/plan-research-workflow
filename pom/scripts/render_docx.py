@@ -313,6 +313,116 @@ def _force_black(style):
     col.set(qn("w:val"), "000000")
 
 
+
+
+def _para_text(doc, el):
+    from docx.text.paragraph import Paragraph
+    return Paragraph(el, doc).text.strip()
+
+
+def _find_anchor(doc, pattern, after=-1):
+    for i, el in enumerate(list(doc.element.body)):
+        if i <= after:
+            continue
+        if el.tag.endswith("}p"):
+            from docx.text.paragraph import Paragraph
+            par = Paragraph(el, doc)
+            if par.style.name.lower().startswith("toc"):
+                continue
+            if re.search(pattern, par.text.strip()):
+                return i, el
+    return None, None
+
+
+def _splice_zones(target, scratch):
+    """把 scratch 里 摘要/ABSTRACT/目录/正文/参考文献 五个区段的元素搬进 target 的同名区段。"""
+    import copy as _copy
+    zones = [
+        (r"^摘[\s\u3000]*要", r"^ABSTRACT", False),
+        (r"^ABSTRACT", r"^目[\s\u3000]*录", False),
+        (r"^目[\s\u3000]*录", r"^第[一二三四五六七八九十]+章", False),
+        (r"^第[一二三四五六七八九十]+章", r"^参考文献", True),
+        (r"^参考文献", r"^附\s*录", False),
+    ]
+    moved = 0
+    for pat_a, pat_b, replace_anchor in zones:
+        ta, _ = _find_anchor(target, pat_a)
+        tb, eb = _find_anchor(target, pat_b, ta if ta is not None else -1)
+        sa, _ = _find_anchor(scratch, pat_a)
+        sb, _ = _find_anchor(scratch, pat_b, sa if sa is not None else -1)
+        if None in (ta, tb):
+            continue
+        lo = ta if replace_anchor else ta + 1
+        for el in list(target.element.body)[lo:tb]:
+            el.getparent().remove(el)
+        if sa is None or sb is None:
+            continue
+        for el in list(scratch.element.body)[sa + 1:sb]:
+            eb.addprevious(_copy.deepcopy(el))
+            moved += 1
+    return moved
+
+
+def _trim_tail(doc, keep_appendix=False):
+    """源稿没有附录/致谢时，删掉底版里的样例内容，只留下可识别的占位。"""
+    from docx.text.paragraph import Paragraph
+
+    ai, ea = _find_anchor(doc, r"^附\s*录")
+    ti, et = _find_anchor(doc, r"^致\s{2,}谢")
+    if ai is not None and ti is not None and ai < ti:
+        for el in list(doc.element.body)[ai + 1:ti]:
+            el.getparent().remove(el)
+        if not keep_appendix:
+            ph = doc.add_paragraph("（本论文无附录）", style="Normal")
+            ea.addnext(ph._element)
+    ti, et = _find_anchor(doc, r"^致\s{2,}谢")
+    if ti is None:
+        return
+    for el in list(doc.element.body)[ti + 1:]:
+        if el.tag.endswith("}sectPr"):
+            break
+        if el.tag.endswith("}p"):
+            txt = Paragraph(el, doc).text.strip()
+            style = Paragraph(el, doc).style.name
+            if style.startswith("Heading"):
+                break
+            if txt in ("（致谢）", ""):
+                continue
+            el.getparent().remove(el)
+    par = doc.add_paragraph("（致谢）", style="Normal")
+    et.addnext(par._element)
+
+
+def _fill_cover(doc, title, spec, meta):
+    if not title or not doc.tables:
+        return
+    cell = doc.tables[0].rows[0].cells[0]
+    cell.text = ""
+    par = cell.paragraphs[0]
+    par.alignment = 1
+    par.add_run("")
+    r = par.runs[0]
+    r.text = title
+    set_run_font(r, None, "黑体", 22.0, True)
+    labels = {"学号": "学", "姓名": "姓", "学院": "学\u9662", "专业": "专", "指导教师": "指导", "起止日期": "起止"}
+    fields = (spec or {}).get("fields") or {}
+    if len(doc.tables) < 2:
+        return
+    for row in doc.tables[1].rows:
+        lab = row.cells[0].text.strip().replace(" ", "")
+        for key, prefix in labels.items():
+            if not lab.startswith(prefix):
+                continue
+            val = str(fields.get(key) or meta.get(key) or "").strip()
+            if not val:
+                continue
+            c = row.cells[1]
+            c.text = ""
+            rr = c.paragraphs[0].add_run(val)
+            set_run_font(rr, "Times New Roman", "宋体", 12.0, None)
+            break
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--draft", required=True)
@@ -651,7 +761,36 @@ def main(argv=None):
         ok = inject_keywords(f"关键词：{a.keywords}")
         print(f"[keywords] 源稿缺关键词行，已渲染补入：{a.keywords}" if ok else "[WARN] 没找到摘要段，关键词未补")
 
-    add_page_number_footer(sec)
+    anchored = False
+    if base_path.exists():
+        try:
+            probe = Document(str(base_path))
+            need = (r"^摘[\s\u3000]*要", r"^ABSTRACT", r"^参考文献")
+            if (all(_find_anchor(probe, p)[0] is not None for p in need)
+                    and all(_find_anchor(doc, p)[0] is not None for p in need)):
+                tgt = Document(str(base_path))
+                _set_lang_zh(tgt)
+                _force_font(tgt.styles["Normal"], body_spec.get("latin") or "Times New Roman",
+                            body_spec.get("east_asia") or "宋体")
+                if body_spec.get("size_pt"):
+                    tgt.styles["Normal"].font.size = Pt(body_spec["size_pt"])
+                for _r, _s in (("h1", "Heading 1"), ("h2", "Heading 2"), ("h3", "Heading 3")):
+                    if _s in [x.name for x in tgt.styles]:
+                        _sp = styles.get(_r) or {}
+                        _force_font(tgt.styles[_s], _sp.get("latin"), _sp.get("east_asia") or "黑体")
+                        _force_black(tgt.styles[_s])
+                _fill_cover(tgt, cover_title, t.get("cover") or {}, meta)
+                n = _splice_zones(tgt, doc)
+                _trim_tail(tgt, keep_appendix=False)
+                doc = tgt
+                sec = doc.sections[0]
+                anchored = True
+                print(f"[anchored] 保留模板前置件，拼接 {n} 个正文元素")
+        except Exception as e:  # noqa: BLE001
+            print(f"[WARN] anchored 拼接失败，退回整篇重建：{e}", file=sys.stderr)
+
+    if not anchored:
+        add_page_number_footer(sec)
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(out))
