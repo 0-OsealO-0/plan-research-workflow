@@ -1,0 +1,3 @@
+id,doi_or_url,verified_by,supports
+1,https://doi.org/10.1000/example,lead,C1
+2,https://example.org/paper,"",C2

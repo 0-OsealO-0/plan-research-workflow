@@ -1,0 +1,42 @@
+version: 0.1
+paper:
+  id: fixture-good
+  title: 合成用例（应通过）
+  type: experimental
+  language: zh
+  venue: null
+  deadline: null
+claims:
+  - id: C1
+    text: 该方法在合成数据上可用
+    support: literature
+    evidence:
+      citations: ["1"]
+      sections: ["§2"]
+      results: []
+    falsifiable: true
+    status: resolved
+    disposition: ""
+contributions:
+  - id: K1
+    text: 给出一个最小可跑流程
+    claims: [C1]
+    evidence: []
+results:
+  - id: R1
+    name: 单次耗时
+    value: 12
+    unit: 分钟
+    source: {script: null, file: null, sha256: null}
+    locations: [§3]
+citations:
+  - id: "1"
+    doi_or_url: 10.1000/xyz
+    verified_by: fixture
+    supports: 方法可行性
+simulation: []
+redteam: []
+voice:
+  hints_off: false
+  metrics: {sent_len_cv: null, digit_density: null}
+  human_percentiles: {sent_len_cv: [0.42, 0.56, 0.71], digit_density: [13.2, 27.7, 41.0]}

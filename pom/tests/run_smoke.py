@@ -1,0 +1,176 @@
+﻿# -*- coding: utf-8 -*-
+"""run_smoke.py — pom 子包冒烟测试（不依赖 pytest）。
+
+用法: python pom/tests/run_smoke.py；退出码 0 全绿，1 有失败。
+"""
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+PY = sys.executable
+ROOT = Path(__file__).resolve().parents[1]      # pom/
+SCRIPTS = ROOT / "scripts"
+GOOD = ROOT / "fixtures" / "good"
+MIG = ROOT / "fixtures" / "migrate"
+
+
+def run(*args):
+    p = subprocess.run([PY, *map(str, args)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return p
+
+
+def t_gate_blocks_bad(tmp):
+    p = run(SCRIPTS / "gate.py", ROOT / "fixtures" / "bad" / "paper.yaml", "--draft", ROOT / "fixtures" / "bad" / "draft.md")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "C1" in p.stdout and "K1" in p.stdout
+
+
+def t_gate_clean_good(tmp):
+    p = run(SCRIPTS / "gate.py", GOOD / "paper.yaml", "--draft", GOOD / "draft.md")
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def t_pom_view_and_receipt(tmp):
+    p = run(SCRIPTS / "pom.py", "view", GOOD / "paper.yaml")
+    assert p.returncode == 0, p.stderr
+    d = Path(tmp) / "r"
+    p = run(SCRIPTS / "pom.py", "receipt", GOOD / "paper.yaml", "--out", d)
+    assert p.returncode == 0, p.stderr
+    assert (d / "receipt.json").exists()
+
+
+def t_figcheck_simcheck(tmp):
+    p = run(SCRIPTS / "figcheck.py", GOOD / "paper.yaml", "--base", GOOD)
+    assert p.returncode == 0, p.stdout + p.stderr
+    p = run(SCRIPTS / "simcheck.py", GOOD / "paper.yaml")
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def t_tone_hint(tmp):
+    p = run(SCRIPTS / "tone-hint.py", GOOD / "draft.md")
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def t_schema(tmp):
+    out = Path(tmp) / "paper.yaml"
+    p = run(SCRIPTS / "pom.py", "migrate", "--ledger", MIG / "主张账本.md", "--citations", MIG / "citations.csv",
+            "--draft", MIG / "draft.md", "--out", out, "--id", "t", "--title", "t")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "claims=2" in p.stdout
+    p = run(SCRIPTS / "pom.py", "schema", out)
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def t_pipeline_end_to_end(tmp):
+    out = Path(tmp) / "pipe"
+    p = run(SCRIPTS / "pipeline.py", GOOD / "paper.yaml", "--draft", GOOD / "draft.md", "--out", out, "--no-html")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert (out / "report.md").exists() and "未通过项与修复命令" in (out / "report.md").read_text(encoding="utf-8")
+    assert (out / "results-candidates.md").exists()
+
+
+def t_pdf_font_and_sim_template(tmp):
+    pom = Path(tmp) / "p.yaml"
+    pom.write_text(
+        "version: 0.1\npaper: {id: t, title: t, type: course, language: zh, venue: null, deadline: null}\n"
+        "claims: []\ncontributions: []\nresults: []\ncitations: []\nterms: {}\nrisks: []\n"
+        "figures:\n  - {id: F1, file: f1.pdf, caption: 示意}\n"
+        "simulation:\n  - id: M1\n"
+        "    solver: {name: COMSOL, version: '6.2'}\n"
+        "    model: {file: m.mph}\n"
+        "    mesh: {independence: true}\n"
+        "    bc: [inlet, outlet]\n"
+        "    convergence: {criterion: 1e-6, achieved: true}\n"
+        "    params_source: 手册\n"
+        "    repro: {script: run.sh}\n",
+        encoding="utf-8")
+    (Path(tmp) / "f1.pdf").write_bytes(b"%PDF-1.4\n1 0 obj << /Type /Font /BaseFont /SimSun >> endobj\n%%EOF\n")
+    p = run(SCRIPTS / "figcheck.py", pom, "--base", tmp)
+    assert "嵌入" in p.stdout, p.stdout
+    p = run(SCRIPTS / "simcheck.py", pom)
+    assert "S3" in p.stdout and p.returncode == 0, p.stdout + p.stderr
+
+
+def t_numbers2results(tmp):
+    out = Path(tmp) / "cand.md"
+    p = run(SCRIPTS / "numbers2results.py", MIG / "draft.md", "--out", out)
+    assert p.returncode == 0, p.stdout + p.stderr
+    txt = out.read_text(encoding="utf-8")
+    assert "候选" in txt and "MPa" in txt, txt[:200]
+
+
+def t_doc_check(tmp):
+    p = run(SCRIPTS / "doc_check.py")
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "OK" in p.stdout
+
+
+def t_doc_check_negative(tmp):
+    bad = Path(tmp) / "bad-doc.md"
+    bad.write_text("跑 `python scripts/无人.py --假的` 就行\n", encoding="utf-8")
+    p = run(SCRIPTS / "doc_check.py", bad)
+    assert p.returncode == 1, p.stdout
+    assert "不存在" in p.stdout
+
+
+def t_help_data(tmp):
+    d = Path(tmp) / "data-entry"
+    d.mkdir()
+    (d / "data.csv").write_text("x,y\n1,2\n", encoding="utf-8")
+    p = run(SCRIPTS / "help.py", "--data", d)
+    assert p.returncode == 0, p.stdout + p.stderr
+    pom = d / "paper.yaml"
+    assert pom.exists() and "version: 0.1" in pom.read_text(encoding="utf-8")
+    p = run(SCRIPTS / "pom.py", "schema", pom)
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def t_walkthrough(tmp):
+    """按迁移指南在临时副本上走一遍（合成样例，不碰任何真实稿）。"""
+    d = Path(tmp) / "walk"
+    d.mkdir()
+    for f in ("主张账本.md", "citations.csv", "draft.md"):
+        shutil.copy2(MIG / f, d / f)
+    steps = [
+        ("help", [SCRIPTS / "help.py", "--dir", d], 0),
+        ("doctor", [SCRIPTS / "doctor.py", d], 1),
+        ("migrate", [SCRIPTS / "pom.py", "migrate", "--ledger", d / "主张账本.md", "--citations", d / "citations.csv",
+                     "--draft", d / "draft.md", "--out", d / "paper.yaml", "--id", "walk", "--title", "走查"], 0),
+        ("schema", [SCRIPTS / "pom.py", "schema", d / "paper.yaml"], 0),
+        ("gate", [SCRIPTS / "gate.py", d / "paper.yaml", "--draft", d / "draft.md"], 1),
+        ("pipeline", [SCRIPTS / "pipeline.py", d / "paper.yaml", "--draft", d / "draft.md",
+                      "--out", d / "out", "--no-html"], 1),
+    ]
+    for name, args, expect in steps:
+        p = run(*args)
+        assert p.returncode == expect, f"{name}: exit {p.returncode} != {expect}\n{p.stdout}{p.stderr}"
+
+
+def main():
+    tests = [
+        t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
+        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_doc_check,
+        t_doc_check_negative, t_help_data, t_walkthrough,
+    ]
+    failed = 0
+    tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
+    for i, fn in enumerate(tests):
+        d = tmp_root / f"t{i:02d}"
+        d.mkdir()
+        try:
+            fn(d)
+            print(f"ok   {fn.__name__}")
+        except AssertionError as e:
+            failed += 1
+            print(f"FAIL {fn.__name__}: {e}")
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            print(f"ERR  {fn.__name__}: {type(e).__name__}: {e}")
+    print(f"\n{len(tests) - failed} passed, {failed} failed")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

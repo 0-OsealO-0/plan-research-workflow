@@ -56,6 +56,18 @@ produce, and which machine check gates it.
 | `lint_docs.py` | 检查本 skill 自己的文档一致性（围栏配对、规则编号连续、playbook 完整） | — |
 | `_runtime.py` | 公共运行时：缺 `python-docx` 时自动用 DSH 自带解释器重跑；可用 `PAPERFLOW_PYTHON` 指定解释器 | — |
 
+## pom 子包（v0.1 原型）
+
+`pom/` 是把「主张 / 贡献 / 数字 / 图 / 仿真 / 引用」收敛到一个 `paper.yaml` 的实验性子包，与上面的脚本并行、不影响现有命令：
+
+```bash
+python pom/scripts/pom.py migrate --ledger 主张账本.md --citations citations.csv --draft 稿.md --out paper.yaml
+python pom/scripts/pipeline.py paper.yaml --draft 稿.md
+python pom/scripts/acceptance.py
+```
+
+现状：冒烟 13/13、基准 11 项、验收 7/7。门禁只查结构完整，不查引文是否支持该句。详见 `pom/README.md`。
+
 ## 快速开始
 
 第一次用，先看 [QUICKSTART.md](QUICKSTART.md)：三段可直接复制的输入模板（课程论文 / 实验报告 / 开题申报书），每段写清「必须给我的三样东西」。
@@ -131,6 +143,7 @@ references/
   student-roadmap.md          大一到大四的科研能力路线
   example-course-report.md    一份完整的应答样例
 scripts/                      11 个可执行检查与工具
+pom/                          论文对象模型原型（spec / docs / scripts / fixtures / tests）
 agents/openai.yaml            agent 清单
 ```
 

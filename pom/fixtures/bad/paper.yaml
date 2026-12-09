@@ -1,0 +1,52 @@
+version: 0.1
+paper:
+  id: fixture-bad
+  title: 合成用例（应被拦）
+  type: design
+  language: zh
+  venue: null
+  deadline: null
+claims:
+  - id: C1
+    text: 文献类主张但没有引用
+    support: literature
+    evidence:
+      citations: []
+      sections: ["§2"]
+      results: []
+    falsifiable: true
+    status: resolved
+    disposition: ""
+  - id: C2
+    text: 假说类主张没有结果
+    support: hypothesis
+    evidence:
+      citations: []
+      sections: ["§3"]
+      results: []
+    falsifiable: true
+    status: resolved
+    disposition: ""
+contributions:
+  - id: K1
+    text: 引用了不存在的主张
+    claims: [C9]
+    evidence: []
+results:
+  - id: R1
+    name: 正文里没有的数
+    value: 99
+    unit: 个
+    source: {script: null, file: null, sha256: null}
+    locations: [§3]
+citations:
+  - id: "1"
+    doi_or_url: 10.1000/abc
+    verified_by: ""
+    supports: ""
+simulation: []
+redteam: []
+voice:
+  hints_off: false
+  metrics: {sent_len_cv: null, digit_density: null}
+  human_percentiles: {sent_len_cv: [0.42, 0.56, 0.71], digit_density: [13.2, 27.7, 41.0]}

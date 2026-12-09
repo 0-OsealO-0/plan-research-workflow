@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — pom 子包并入（v0.1 原型）
+
+- 新增 `pom/`：论文对象模型原型。`paper.yaml` 收敛主张/贡献/数字/图/仿真/引用；`pom.py migrate|schema|view|receipt`、`gate.py`（I1–I4）、`pipeline.py`（一条命令全跑）、`figcheck.py`、`simcheck.py`、`tone-hint.py`、`numbers2results.py`、`ledger2yaml.py`、`doctor.py`、`help.py`。
+- 验收：`pom/scripts/acceptance.py`（冒烟 13 + 基准 11 + 合成 good/bad 用例 7/7）；`pom/tests/run_smoke.py` 自包含，不依赖 pytest、不碰真实稿。
+- 兼容：`simcheck.py` 接受 `- COMSOL` 与 `solver: COMSOL` 简写；`scripts/` 既有命令与行为未改。
+- 边界：门禁只查结构完整，不查引文支持；`tone-hint` 只报不拦。详见 `pom/README.md`、`pom/spec/pom-v0.1.md`。
+
 ## v1.1.6 — 报告能定位，空结果能分开
 
 第二份外部反馈（v1.1.5 上跑的）提了两处低优先级问题，都属实，都改了：

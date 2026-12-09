@@ -615,3 +615,16 @@ Before final submission:
 - `references/example-course-report.md`: full worked example using a course research report.
 - `references/student-roadmap.md`: 大一 to 大四 capability and output roadmap, with the skills and gates that fit each year.
 - `references/gbt7714.md`: GB/T 7714-2015 reference-list rules for Chinese course papers and theses.
+
+## POM 子包（v0.1 原型，实验性）
+
+`pom/` 是本技能的论文对象模型原型：把「主张 / 贡献 / 数字 / 图 / 仿真 / 引用」收敛到一个 `paper.yaml`，用检查器守住一致性。它与上面 `scripts/` 里的既有流水线并行，不改变现有命令。
+
+```bash
+python pom/scripts/help.py --dir <稿件目录>
+python pom/scripts/pom.py migrate --ledger <主张账本.md> --citations <citations.csv> --draft <稿.md> --out paper.yaml
+python pom/scripts/pipeline.py paper.yaml --draft <稿.md>
+python pom/scripts/acceptance.py    # 一键验收：冒烟 13 条 + 基准 11 项 + 合成用例
+```
+
+现状：`pom/tests/run_smoke.py` 13/13、`pom/scripts/bench.py` 11 项 env_errors=0、`acceptance.py` 7/7 通过。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。
