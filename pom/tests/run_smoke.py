@@ -533,6 +533,44 @@ def t_compliance_bold_keywords(d):
     assert r.returncode == 0 and "0 block" in out, out
 
 
+def t_start_draft(d):
+    """start.py --stage draft：出 paper.yaml 骨架且能过 schema。"""
+    w = d / "sd"
+    w.mkdir()
+    (w / "正文.md").write_text("# 引言\n本文研究一个问题，数字 12 分钟。\n## 方法\n用 3 组实验。\n", encoding="utf-8")
+    r1 = subprocess.run([PY, str(SCRIPTS / "start.py"), "--stage", "draft", "--dir", str(w), "--title", "T"],
+                        capture_output=True, text=True, encoding="utf-8")
+    out = (r1.stdout or "") + (r1.stderr or "")
+    assert r1.returncode == 0, out
+    assert (w / "paper.yaml").exists() and (w / "起步.md").exists(), out
+    r2 = subprocess.run([PY, str(SCRIPTS / "pom.py"), "schema", str(w / "paper.yaml")],
+                        capture_output=True, text=True, encoding="utf-8")
+    assert r2.returncode == 0, (r2.stdout or "") + (r2.stderr or "")
+
+
+def t_start_data(d):
+    """start.py --stage data：出 data-card 与骨架，缺失率被统计。"""
+    w = d / "sdata"
+    w.mkdir()
+    (w / "a.csv").write_text("x,y\n1,2\n3,\n5,6\n", encoding="utf-8")
+    r1 = subprocess.run([PY, str(SCRIPTS / "start.py"), "--stage", "data", "--dir", str(w), "--title", "T"],
+                        capture_output=True, text=True, encoding="utf-8")
+    out = (r1.stdout or "") + (r1.stderr or "")
+    assert r1.returncode == 0, out
+    card = (w / "起步.md").read_text(encoding="utf-8")
+    assert "行 3" in card and "缺失" in card, card
+
+
+def t_start_none(d):
+    """未实现阶段只出引导卡，不生成 paper.yaml。"""
+    w = d / "snone"
+    w.mkdir()
+    r1 = subprocess.run([PY, str(SCRIPTS / "start.py"), "--stage", "none", "--dir", str(w)],
+                        capture_output=True, text=True, encoding="utf-8")
+    assert r1.returncode == 0, (r1.stdout or "") + (r1.stderr or "")
+    assert (w / "起步.md").exists() and not (w / "paper.yaml").exists()
+
+
 def t_compliance_template(d):
     tmpl = ROOT.parent / "pom" / "templates" / "aas"
     good = ROOT / "fixtures" / "submission" / "good.md"
@@ -552,7 +590,8 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
+        t_repro_init, t_start_draft, t_start_data, t_start_none,
+        t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

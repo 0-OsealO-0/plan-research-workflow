@@ -53,6 +53,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/acceptance.py` | 一键验收（`--json`） |
 | `scripts/bench.py` | 检查器全量基准 |
 | `scripts/regress.py` | W6 合流回归：在真实稿上跑 gate + compliance（给了 `--docx` 才跑 template_check），把 block/report 计数冻结到 `tests/regression/<case>.json`；漂移退出 1，`--all` 按 `regress-cases.yaml` 全跑 |
+| `scripts/start.py` | 起步桥：`--stage draft` 从正文生成 paper.yaml 骨架 + 起步卡；`--stage data` 生成 data-card 与骨架；`none/idea/submit` 只出引导卡 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
 | `scripts/repro_init.py` | 生成最小可复现包 `repro/`（README/env.txt/run.sh/run.ps1/seeds.py/manifest.json；`--force` 才覆盖） |
 | `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
