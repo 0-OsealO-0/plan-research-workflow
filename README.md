@@ -58,6 +58,13 @@ python pom/scripts/doc_check.py       # 文档与脚本是否一致
 
 ---
 
+## 教学材料
+
+两个真实案例，可以直接当讲义用：
+
+- [案例一：把假说写成结论](docs/cases/case-01-claim-without-evidence.md)——一条没证据的断言如何被 I1 拦住，以及两种合法改法
+- [案例二：本科毕设的低级致命问题](docs/cases/case-02-thesis-citations.md)——56 条文献里 6 条年份错、3 条无 DOI、图表编号两张皮
+
 ## 为什么需要它
 
 大多数「AI 写论文」的失败不是文笔问题，而是顺序问题：先写、再补文献、最后才发现论证
