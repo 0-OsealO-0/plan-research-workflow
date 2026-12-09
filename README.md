@@ -46,6 +46,13 @@ python pom/scripts/render_docx.py --draft 正文.md --template pom/templates/seu
 
 自己学校的模板：`python pom/scripts/template_import.py --docx 你校模板.docx --out pom/templates/xxx`，导入器会列出没识别出来的项，剩下的手工填进 `template.yaml`。
 
+### 被拦了怎么办
+
+```bash
+python pom/scripts/gate.py paper.yaml --explain   # 每条 block 给出「判据 + 修法」
+python pom/scripts/pipeline.py paper.yaml         # 有致命阻断时自动短路，只报要先改的那几条
+```
+
 ### 交付前自检
 
 ```bash

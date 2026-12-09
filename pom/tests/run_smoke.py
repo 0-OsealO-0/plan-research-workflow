@@ -617,13 +617,36 @@ def t_compliance_template(d):
     assert "K2" in r2.stdout and "K3" in r2.stdout, r2.stdout
 
 
+def t_pipeline_short_circuit(tmp):
+    """致命阻断时只跑前置，报告写明已短路。"""
+    import subprocess
+    bad = ROOT / "fixtures" / "bad"
+    o = tmp / "sc"
+    r = subprocess.run([str(PY), str(SCRIPTS / "pipeline.py"), str(bad / "paper.yaml"),
+                        "--draft", str(bad / "draft.md"), "--out", str(o)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    assert r.returncode == 1, r.stdout + r.stderr
+    md = (o / "report.md").read_text(encoding="utf-8")
+    assert "## 已短路" in md, md[:400]
+    assert "figcheck" not in md, "短路后不应出现后续检查"
+
+
+def t_gate_explain(d):
+    """--explain 对每条 block 给出判据与修法。"""
+    bad = ROOT / "fixtures" / "bad"
+    r = subprocess.run([PY, str(SCRIPTS / "gate.py"), str(bad / "paper.yaml"), "--explain"],
+                       capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 1, (r.stdout or "") + (r.stderr or "")
+    assert "判据：" in r.stdout and "修法：" in r.stdout, r.stdout[-500:]
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
         t_repro_init, t_start_draft, t_start_data, t_start_none,
-        t_render_tables, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
+        t_render_tables, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score, t_pipeline_short_circuit, t_gate_explain,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

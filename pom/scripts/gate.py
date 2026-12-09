@@ -159,12 +159,29 @@ def check_numbers(draft_text, results):
     return []
 
 
+RULE_DOC = {
+    "I1": ("主张必须有可核验证据",
+           "claim 的 support 是 literature/experiment 却既无 citations 也无 results，或不可证伪又没写处置。",
+           "补证据（文献 DOI/结果 id），或把 support 改成 design_assumption 并在正文写「未验证」。"),
+    "I2": ("正文数字必须与 results 一致",
+           "results 里声明的数字在草稿里找不到同一数值。",
+           "改正文或改 results；两处数字必须来自同一处。"),
+    "I3": ("贡献必须挂到主张",
+           "contribution 的 claims 为空，或引用了不存在的主张。",
+           "把贡献接到已有主张；悬空的主张要么接上，要么写进 redteam 处置表。"),
+    "I4": ("引文必须核验且正文存在",
+           "正文引用编号在 citations 里没有，或该条 verified_by 为空。",
+           "先 import_citations/verify_refs 补核验，再改正文引用。"),
+}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("pom")
     ap.add_argument("--draft")
     ap.add_argument("--json")
     ap.add_argument("--scan-numbers", action="store_true")
+    ap.add_argument("--explain", action="store_true", help="逐条解释每条 block 的判据与修法")
     a = ap.parse_args()
 
     try:
@@ -203,6 +220,18 @@ def main():
     for sev, rule, rid, msg in findings:
         print(f"[{sev.upper()}] {rule} {rid}: {msg}")
     print(f"--- {len(blocks)} block / {len(reports)} report")
+    if a.explain and blocks:
+        print("\n== 判据与修法（--explain）")
+        seen = []
+        for _, rule, _, _ in blocks:
+            if rule in seen or rule not in RULE_DOC:
+                continue
+            seen.append(rule)
+            head, why, fix = RULE_DOC[rule]
+            print(f"  {rule} {head}")
+            print(f"    判据：{why}")
+            print(f"    修法：{fix}")
+        print()
 
     if a.json:
         Path(a.json).write_text(

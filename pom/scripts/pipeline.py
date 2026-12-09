@@ -63,6 +63,7 @@ def main():
     ap.add_argument("--no-html", action="store_true")
     ap.add_argument("--report", action="store_true", help="额外产出 language-report.md（只报不拦）")
     ap.add_argument("--strict-claims", action="store_true", help="图未绑定主张算 block（默认只 report）")
+    ap.add_argument("--no-short-circuit", action="store_true", help="有致命阻断也跑完全部检查（默认短路）")
     a = ap.parse_args()
 
     pom = Path(a.pom).resolve()
@@ -94,7 +95,7 @@ def main():
         if a.report:
             steps.append(("tone-report", [HERE / "tone-report.py", "--draft", str(draft), "--out", str(out / "language-report.md")], False))
 
-    results, blocks = [], 0
+    results, blocks, shorted = [], 0, False
     for name, argv, blocking in steps:
         code, text = run([str(x) for x in argv])
         if blocking and code != 0:
@@ -105,6 +106,11 @@ def main():
             return 2
         results.append({"name": name, "code": code, "blocking": blocking, "text": text})
         print(f"[{name}] exit={code}")
+        # 短路：致命阻断（结构/主张/图）先修，再谈其他检查
+        if blocking and code != 0 and not a.no_short_circuit:
+            shorted = True
+            print("!! 前置致命缺陷：只报阻断项，其余检查已跳过（--no-short-circuit 可跑全量）")
+            break
 
     code, text = run([str(HERE / "pom.py"), "receipt", str(pom), "--out", str(out)]
                      + (["--inputs", str(draft)] if draft else []))
@@ -116,6 +122,9 @@ def main():
     md = [f"# 质量报告：{pom.parent.name}", "", f"- 生成时间：{now}",
           f"- paper.yaml：`{pom}`", f"- 草稿：`{draft}`" if draft else "- 草稿：无",
           f"- 结论：**{verdict}**（{blocks} 项阻断）", ""]
+    if shorted:
+        md += ["## 已短路", "", "前置检查有致命阻断，后续检查（数字/图/仿真/合规/语言）已跳过。"
+               "先把上面标 block 的修掉（`gate.py <paper.yaml> --explain` 会逐条说明判据与修法），再 `--no-short-circuit` 跑全量看剩余问题。", ""]
     for r in results:
         tag = "block" if (r["blocking"] and r["code"] != 0) else ("info" if r["code"] == 0 else "report")
         cls, why = STEP_CLASS.get(r["name"], ("inspection", "机器可验"))
