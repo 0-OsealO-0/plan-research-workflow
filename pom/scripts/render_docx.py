@@ -224,6 +224,8 @@ def main(argv=None):
     ap.add_argument("--citations", help="citations.csv；有则据此生成参考文献，不编造")
     ap.add_argument("--title", help="封面题名；缺省用 paper.yaml 的 title，再缺省用稿件首行小标题")
     ap.add_argument("--cover", type=int, default=None, choices=[0, 1])
+    ap.add_argument("--keywords", default=None,
+                    help="源稿缺「关键词」行时，渲染时补这一行（如 \"a；b；c\"）")
     ap.add_argument("--drop-extra", action="store_true", help="按模板 rules.allowed_extra_sections 剥离额外一级节")
     a = ap.parse_args(argv)
 
@@ -316,6 +318,32 @@ def main(argv=None):
     base_path = tdir / (t.get("template", {}).get("base") or "base.docx")
     base = Document(str(base_path)) if base_path.exists() else None
     copied = 0
+
+    def inject_keywords(text: str) -> bool:
+        """源稿没有「关键词」行时，插到摘要段之后、下一个标题之前。"""
+        ps = doc.paragraphs
+        start = None
+        for i, p in enumerate(ps):
+            t = p.text.strip()
+            if re.match(r"^摘\s*要\s*$", t) or t.startswith("摘要"):
+                start = i
+                break
+        if start is None:
+            return False
+        j = start + 1
+        while j < len(ps):
+            st = ps[j].style.name if ps[j].style is not None else ""
+            t = ps[j].text.strip()
+            if st.startswith("Heading") or re.match(r"^(第[一二三四五六七八九十]+章|ABSTRACT)", t):
+                break
+            j += 1
+        par = doc.add_paragraph(style="Normal")
+        r = par.add_run(text)
+        set_run_font(r, body_spec.get("latin"), body_spec.get("east_asia"), body_spec.get("size_pt"), None)
+        set_para(par, body_spec)
+        if j < len(ps):
+            ps[j]._p.addprevious(par._p)
+        return True
 
     def add_h1_block(text):
         sp = h1
@@ -418,6 +446,10 @@ def main(argv=None):
 
     if pending_refs:
         emit_refs()
+
+    if a.keywords and "关键词" not in draft.read_text(encoding="utf-8-sig"):
+        ok = inject_keywords(f"关键词：{a.keywords}")
+        print(f"[keywords] 源稿缺关键词行，已渲染补入：{a.keywords}" if ok else "[WARN] 没找到摘要段，关键词未补")
 
     add_page_number_footer(sec)
     out = Path(a.out)

@@ -522,6 +522,17 @@ def t_check_dois_pure(d):
     assert mod.title_ratio("其他内容", "Real-Time Registration") < 0.5
 
 
+def t_compliance_bold_keywords(d):
+    """Markdown 粗体「**关键词**：…」不能被判成缺关键词行。"""
+    p = d / "bold.md"
+    p.write_text("摘  要\n本文做了一件事。\n\n**关键词**：甲；乙；丙\n\n第一章 绪论\n正文。\n", encoding="utf-8")
+    r = subprocess.run([PY, str(SCRIPTS / "compliance.py"), str(p), "--template",
+                        str(SCRIPTS.parent / "templates" / "seu-thesis-2025")],
+                       capture_output=True, text=True, encoding="utf-8")
+    out = (r.stdout or "") + (r.stderr or "")
+    assert r.returncode == 0 and "0 block" in out, out
+
+
 def t_compliance_template(d):
     tmpl = ROOT.parent / "pom" / "templates" / "aas"
     good = ROOT / "fixtures" / "submission" / "good.md"
@@ -541,7 +552,7 @@ def main():
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
+        t_repro_init, t_compliance, t_compliance_bold_keywords, t_compliance_template, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))

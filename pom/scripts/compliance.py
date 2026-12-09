@@ -102,13 +102,14 @@ def check_template(text, tdir):
         lo, hi = rules.get("keywords_range") or [rules.get("keywords_min", 3), rules.get("keywords_max", 5)]
         n = 0
         for i, ln in enumerate(lines):
-            if re.match(r"^#{0,4}\s*(关键词|Key\s*words?)\s*[:：]?\s*$", ln.strip(), flags=re.I):
+            _c = re.sub(r"[*_]+", "", ln.strip().lstrip("#")).strip()
+            if re.match(r"^(关键词|Key\s*words?)\s*[:：]?\s*$", _c, flags=re.I):
                 for nxt in lines[i + 1:]:
                     if nxt.strip():
                         n = len([x for x in re.split(r"[;；,，]", nxt.strip()) if x.strip()])
                         break
                 break
-            m = re.match(r"^#{0,4}\s*(?:关键词|Key\s*words?)\s*[:：]\s*(.+)$", ln.strip(), flags=re.I)
+            m = re.match(r"^(?:关键词|Key\s*words?)\s*[:：]\s*(.+)$", _c, flags=re.I)
             if m:
                 n = len([x for x in re.split(r"[;；,，]", m.group(1)) if x.strip()])
                 break

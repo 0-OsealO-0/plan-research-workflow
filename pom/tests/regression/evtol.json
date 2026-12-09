@@ -9,7 +9,7 @@
  },
  "compliance": {
   "exit": 0,
-  "block": 1,
+  "block": 0,
   "report": 1
  }
 }
