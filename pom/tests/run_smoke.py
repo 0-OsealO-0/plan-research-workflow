@@ -509,12 +509,25 @@ def t_import_citations_score(d):
     assert 0.0 <= ic.score_candidate(entry, noyear) <= 1.0  # 年份为 None 不得抛异常
 
 
+def t_check_dois_pure(d):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("check_dois", SCRIPTS / "check_dois.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.doi_of("https://doi.org/10.1109/TMI.2016.1") == "10.1109/TMI.2016.1"
+    assert mod.doi_of("10.1000/xyz") == "10.1000/xyz"
+    assert mod.doi_of("https://example.org/x") == ""
+    assert mod.title_ratio("Miao S. Real-time 2D/3D registration via CNN regression[J].", "Real-Time 2D/3D Registration via CNN Regression") == 1.0
+    assert mod.title_ratio("其他内容", "Real-Time Registration") < 0.5
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
         t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_pipeline_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
-        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_import_citations_score,
+        t_repro_init, t_compliance, t_template_extra_sections, t_drop_extra, t_replay, t_replay_spec_check, t_import_citations, t_check_dois_pure, t_import_citations_score,
     ]
     failed = 0
     tmp_root = Path(tempfile.mkdtemp(prefix="pom-smoke-"))
