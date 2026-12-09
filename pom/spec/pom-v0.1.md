@@ -1,4 +1,4 @@
-# POM v0.1（Paper Object Model）规格
+﻿# POM v0.1（Paper Object Model）规格
 
 目标：论文的所有“机器可检查的事实”只存在一个 YAML 文件里，正文、表格、图、门禁都是它的视图。
 **一个文件、七个概念、四个不变量。** 超过这个规模的字段不进 v0.1。
@@ -108,7 +108,7 @@ figures:
 ```
 
 规则（`figcheck.py`）：F1 文件存在、F2 矢量格式（pdf/svg/eps，栅格需 600dpi）、F3 PNG ≥300dpi（读 pHYs）、
-F4 caption 非空、F5 `caption_claim` 指向存在的主张、F6 生成脚本可追溯（只报告）、**F7 PDF 字体嵌入**（检出
+F4 caption 非空、F5 `caption_claim` 指向存在的主张（空值默认 report，`--strict-claims` 时为 block）、F6 生成脚本可追溯（脚本存在且正文提到图名，只报告）、**F7 PDF 字体嵌入**（检出
 `/BaseFont` 但无 `/FontFile*` 时报告，防投稿系统换字体）。
 
 ## simulation —— 仿真与建模（工科专用）
@@ -179,3 +179,4 @@ voice:
 - 0.1（本版）：I1–I4 门禁 + F1–F7 / S0–S3 检查器（W3/W5 提前落地）；字段只增不改。
 - 0.2：`figures.checked` 由 figcheck 自动填；`results.locations` 由扫描器自动发现。
 - 1.0：`simulation` 四模板定稿（当前已有提示级模板，未定稿）。
+

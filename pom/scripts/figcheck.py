@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """figcheck.py — 图的规范性检查（W3）。
 
 检查 paper.yaml 的 figures[]：
@@ -53,7 +53,8 @@ def pdf_font_embedded(path: Path):
     return bool(b"/FontFile" in data or b"/FontFile2" in data or b"/FontFile3" in data)
 
 
-def check(pom_path, base_dir):
+def check(pom_path, base_dir, strict=False):
+    strict_claims = strict
     doc = yaml.safe_load(open(pom_path, "r", encoding="utf-8-sig"))
     blocks, reports = [], []
     claim_ids = {c["id"] for c in doc.get("claims") or []}
@@ -84,7 +85,11 @@ def check(pom_path, base_dir):
             blocks.append(("block", "F4", fid, "缺 caption"))
         cc = f.get("caption_claim")
         if not cc:
-            reports.append(("report", "F5", fid, "图未绑定主张（caption_claim 为空）"))
+            msg = "图未绑定主张（caption_claim 为空）"
+            if strict_claims:
+                blocks.append(("block", "F5", fid, msg))
+            else:
+                reports.append(("report", "F5", fid, msg))
         elif cc not in claim_ids:
             blocks.append(("block", "F5", fid, f"caption_claim={cc} 不存在"))
         gen = f.get("generator") or {}
@@ -108,9 +113,11 @@ def main():
     ap.add_argument("pom")
     ap.add_argument("--base", default=".")
     ap.add_argument("--json")
+    ap.add_argument("--strict-claims", action="store_true", help="图未绑定主张视为 block")
+
     a = ap.parse_args()
     try:
-        blocks, reports = check(a.pom, a.base)
+        blocks, reports = check(a.pom, a.base, strict=a.strict_claims)
     except Exception as e:  # noqa: BLE001
         print(f"E: {e}", file=sys.stderr)
         return 2
@@ -125,3 +132,5 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
+

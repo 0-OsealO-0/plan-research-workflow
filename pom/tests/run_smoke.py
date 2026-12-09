@@ -299,10 +299,25 @@ def t_render_docx(d):
 
 
 
+def t_figcheck_strict_claims(tmp):
+    d = Path(tmp) / "fig"
+    d.mkdir()
+    (d / "a.svg").write_text("<svg xmlns='http://www.w3.org/2000/svg'/>", encoding="utf-8")
+    pom = d / "paper.yaml"
+    pom.write_text("claims:\n- id: C1\nfigures:\n- id: f1\n  file: a.svg\n  caption: 图1 示意\n  caption_claim: null\n",
+                   encoding="utf-8")
+    p = run(SCRIPTS / "figcheck.py", pom, "--base", d)
+    assert p.returncode == 0, p.stdout + p.stderr
+    assert "F5" in p.stdout and "0 block" in p.stdout, p.stdout
+    p = run(SCRIPTS / "figcheck.py", pom, "--base", d, "--strict-claims")
+    assert p.returncode == 1, p.stdout + p.stderr
+    assert "1 block" in p.stdout, p.stdout
+
+
 def main():
     tests = [
         t_gate_blocks_bad, t_gate_clean_good, t_pom_view_and_receipt, t_figcheck_simcheck, t_tone_hint,
-        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_doc_check,
+        t_schema, t_pipeline_end_to_end, t_pdf_font_and_sim_template, t_numbers2results, t_export_tex, t_export_tex_zh, t_figcheck_strict_claims, t_doc_check,
         t_doc_check_negative, t_help_data, t_walkthrough, t_tone_report, t_tone_report_voice, t_pipeline_report, t_voice_anchor, t_render_docx, t_tone_report_anchor, t_pdf2txt,
     ]
     failed = 0
