@@ -42,6 +42,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `docs/replay-protocol.md` | 复现基准协议：spec/draft/judge 三件产物分工、机器查不到什么、两次实测 |
 | `docs/migrate-guide.md` | 旧资产迁移五步 + 已知坑 |
 | `scripts/pom.py` | `migrate` / `schema` / `view` / `receipt` |
+| `scripts/evidence.py` | 实验文件摘要、输出值与主张溯源 |
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
 | `scripts/measurements.py` | I2 标量、单位与同指标局部比对 |
 | `scripts/verification.py` | 引用编号解析和统一核验状态 |
@@ -122,3 +123,28 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 查看 `report.json` 中的 verdict、coverage 和 findings。PASS（0）表示适用检查通过，BLOCK（1）表示存在阻断项。缺稿、实验缺结果或数字无法绑定到指标时，若无其他阻断，默认返回 INCOMPLETE（3）。探索阶段用 explore 可让 INCOMPLETE 返回 0，发布前用 release 将其作为 BLOCK。自动化应同时检查 verdict 和跳过项。
 
 数字核对支持常用时间单位换算，区分百分比与百分点。指标绑定依赖附近文字，仍需人工复核跨句、表格及同名指标。提供引用 CSV 时，仓库根目录下的引用检查器 将已引用但核验状态为空或待核验的记录列为严重问题。核验标记不能证明原文支持论断。
+
+## 从实验记录追溯到论文
+
+在项目目录复跑已审阅的实验脚本，把输出保存为 UTF-8 JSON，例如 `{"R1":{"value":12,"unit":"分钟"}}`。在 paper.yaml 中令主张 C1 的 `evidence.results` 包含 R1。为 R1 填写下面的字段，保留其原有名称、数值和单位。
+
+```yaml
+locations: ["§3", "图2"]
+source:
+  file: data/raw.csv
+  sha256: "<原始数据摘要>"
+  script: analysis/mean.py
+  script_sha256: "<脚本摘要>"
+  metrics: outputs/metrics.json
+  metrics_sha256: "<输出摘要>"
+```
+
+三个路径均相对 paper.yaml 所在目录。首次确认实验结果后，可在 PowerShell 中运行 `Get-FileHash -Algorithm SHA256 data/raw.csv`，将三份文件的 64 位摘要分别填入并随基线版本保存。复跑时先保留基线，按 repro/ 中记录的环境与随机种子生成输出，再从仓库根目录执行以下命令。
+
+```sh
+python pom/scripts/pipeline.py project/paper.yaml --draft project/draft.md --evidence --mode release
+```
+
+在 report.json 中按 `findings.evidence.R1` 查看预期与实际摘要、关联主张及正文或图表位置。共享数据改变时检查所有关联结果。请先复核受影响的结论，再决定是否更新基线。仅改变 JSON 排版也会改变文件摘要。
+
+此选项默认关闭。缺少声明、摘要、主张关联或位置时，validate 返回 INCOMPLETE，release 阻断。声明的文件不存在、路径越界、摘要不符、输出值或单位不一致、引用未知结果均阻断。检查器不执行论文附带的代码，位置来自人工声明。通过检查不能证明实验因果关系、图表内容正确或已在其他机器复现。

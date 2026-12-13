@@ -1,5 +1,7 @@
 """Offline mutation tests, based on the v0.1 fixture."""
+import hashlib
 import json
+import yaml
 import os
 import shutil
 import subprocess
@@ -88,6 +90,81 @@ class Workflow(unittest.TestCase):
         self.pipeline(0, "PASS", "--mode", "release", "--draft", draft)
         self.pipeline(2, "ERROR", "--draft", self.d / "report.md")
         self.pipeline(2, "ERROR", "--draft", self.d / "missing.md")
+
+    def experiment(self):
+        shutil.copy(GOOD / "draft.md", self.d / "draft.md")
+        doc = yaml.safe_load(self.paper.read_text(encoding="utf-8"))
+        claim = doc["claims"][0]
+        claim["support"] = "experiment"
+        claim["evidence"]["results"] = ["R1"]
+        (self.d / "raw.txt").write_bytes(b"10 14")
+        script = self.d / "mean.py"
+        script.write_text(
+            "import json, statistics, pathlib\n"
+            "values = map(int, pathlib.Path('raw.txt').read_text().split())\n"
+            "print(json.dumps({'R1': {'value': statistics.mean(values), 'unit': '分钟'}}))",
+            encoding="utf-8")
+        output = self.d / "metrics.json"
+        for _ in range(2):
+            run = self.execute(script)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            if output.exists():
+                self.assertEqual(output.read_bytes(), run.stdout.encode())
+            output.write_bytes(run.stdout.encode())
+        source = doc["results"][0]["source"]
+        for field, file in [("file", "raw.txt"), ("script", "mean.py"), ("metrics", "metrics.json")]:
+            source[field] = file
+            key = "sha256" if field == "file" else field + "_sha256"
+            source[key] = hashlib.sha256((self.d / file).read_bytes()).hexdigest()
+        self.paper.write_text(yaml.safe_dump(doc), encoding="utf-8")
+        return doc
+
+    def test_evidence_pipeline(self):
+        doc = self.experiment()
+        (self.d / "notes.txt").write_bytes(b"unrelated")
+        r = self.pipeline(0, "PASS", "--evidence", "--mode", "release")
+        row = r["findings"]["evidence"]["R1"]
+        self.assertEqual(row["claims"], ["C1"])
+        self.assertEqual(row["locations"], ["§3"])
+        del doc["results"][0]["source"]["sha256"]
+        self.paper.write_text(yaml.safe_dump(doc), encoding="utf-8")
+        self.pipeline(3, "INCOMPLETE", "--evidence")
+        self.pipeline(1, "BLOCK", "--evidence", "--mode", "release")
+        (self.d / "mean.py").unlink()
+        r = self.pipeline(1, "BLOCK", "--evidence")
+        self.assertIn("mean.py", str(r["findings"]["blocks"]))
+
+    def test_evidence_changes(self):
+        doc = self.experiment()
+        result = doc["results"][0]
+        source = result["source"]
+
+        def blocks():
+            return [item[2] for item in gate.audit(doc, self.d)[0] if item[0] == "block"]
+
+        result["value"] = 13
+        self.assertEqual(blocks(), ["R1"])
+        result["value"] = 12
+        refs = doc["claims"][0]["evidence"]["results"]
+        refs.append("R9")
+        self.assertEqual(blocks(), ["C1"])
+        refs.pop()
+        source["file"] = "../outside"
+        self.assertEqual(blocks(), ["R1"])
+        source["file"] = "raw.txt"
+        doc["results"].append(dict(result, id="R2", locations=["图2"]))
+        refs.append("R2")
+        output = self.d / "metrics.json"
+        values = json.loads(output.read_bytes())
+        values["R2"] = values["R1"]
+        output.write_bytes(json.dumps(values).encode())
+        source["metrics_sha256"] = hashlib.sha256(output.read_bytes()).hexdigest()
+        self.assertEqual(blocks(), [])
+        (self.d / "raw.txt").write_bytes(b"11 22")
+        self.assertEqual(blocks(), ["R1", "R2"])
+        issues, rows = gate.audit(doc, self.d)
+        self.assertEqual(rows["R2"]["locations"], ["图2"])
+        self.assertIn("C1", str(issues))
 
     def test_empty_explicit_draft(self):
         draft = self.d / "draft.md"

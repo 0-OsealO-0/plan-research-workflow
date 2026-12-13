@@ -19,9 +19,11 @@ except ImportError:
     raise SystemExit(2)
 
 if __package__:
+    from .evidence import audit
     from .measurements import check_i2, body_text, NUMBER, number, normalize, unit_after, matches
     from .verification import parse_citations, verified
 else:
+    from evidence import audit
     from measurements import check_i2, body_text, NUMBER, number, normalize, unit_after, matches
     from verification import parse_citations, verified
 
@@ -148,6 +150,7 @@ def main():
     ap.add_argument("--json")
     ap.add_argument("--scan-numbers", action="store_true")
     ap.add_argument("--explain", action="store_true", help="逐条解释每条 block 的判据与修法")
+    ap.add_argument("--evidence", action="store_true", help="核对实验输入、脚本、输出与主张")
     a = ap.parse_args()
 
     try:
@@ -177,6 +180,10 @@ def main():
     if a.scan_numbers:
         findings += check_numbers(draft_text, doc.get("results"))
 
+    traces = None
+    if a.evidence:
+        evidence, traces = audit(doc, Path(a.pom).parent)
+        findings.extend(evidence)
     blocks = [f for f in findings if f[0] == "block"]
     reports = [f for f in findings if f[0] == "report"]
 
@@ -201,7 +208,7 @@ def main():
 
     if a.json:
         Path(a.json).write_text(
-            json.dumps({"blocks": blocks, "reports": reports,
+            json.dumps({"evidence": traces, "blocks": blocks, "reports": reports,
                         "has_results": bool(doc.get("results")),
                         "paper_type": doc.get("paper", {}).get("type")}, ensure_ascii=False, indent=2),
             encoding="utf-8",

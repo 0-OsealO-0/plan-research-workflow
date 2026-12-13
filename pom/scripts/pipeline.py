@@ -53,7 +53,7 @@ def run(argv):
 GATE = "gate(I1–I4)"
 
 
-def evaluate(mode, draft, results, findings, error, extra=False):
+def evaluate(mode, draft, results, findings, error, extra=False, evidence=False):
     # Coverage counts logical checks, not report generation or extraction tasks.
     planned = ["schema", "I1", "I2", "I3", "I4", "scan-numbers",
                "figcheck", "simcheck", "compliance", "tone-hint"]
@@ -66,6 +66,13 @@ def evaluate(mode, draft, results, findings, error, extra=False):
             ran.update(["I2", "I4"])
     na = []
     missing = []
+    if evidence:
+        planned.append("evidence")
+        if findings.get("evidence") is not None:
+            if any(x[1] == "evidence" for x in findings["reports"]):
+                missing.append("实验依据不完整或需复核，请查看 evidence 明细")
+            else:
+                ran.add("evidence")
     if not draft:
         missing.append("正文缺失或候选不唯一，请用 --draft 指定正文")
     if "I2" in ran:
@@ -104,6 +111,7 @@ def main():
     ap.add_argument("--report", action="store_true", help="额外产出 language-report.md（只报不拦）")
     ap.add_argument("--strict-claims", action="store_true", help="图未绑定主张算 block（默认只 report）")
     ap.add_argument("--no-short-circuit", action="store_true", help="有致命阻断也跑完全部检查（默认短路）")
+    ap.add_argument("--evidence", action="store_true", help="启用实验依据核验")
     a = ap.parse_args()
 
     pom = Path(a.pom).resolve()
@@ -154,6 +162,8 @@ def main():
                     continue
                 if name == GATE:
                     argv += ["--json", gate_json]
+                    if a.evidence:
+                        argv.append("--evidence")
                 code, text = run([str(x) for x in argv])
                 if code not in (0, 1) or "Traceback (most recent call last)" in text or (name == "receipt" and code):
                     error = f"{name} 执行失败，exit={code}"
@@ -178,14 +188,15 @@ def main():
 
     now = datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
     verdict, exit_code, blocks, coverage, reasons = evaluate(
-        a.mode, draft, results, findings, error, a.report)
-    summary = {"mode": a.mode, "generated_at": now, "paper": str(pom),
+        a.mode, draft, results, findings, error, a.report, a.evidence)
+    summary = {"evidence_enabled": a.evidence, "mode": a.mode, "generated_at": now, "paper": str(pom),
                "draft": str(draft) if draft else None, "verdict": verdict, "exit_code": exit_code,
                "coverage": coverage, "reasons": reasons, "findings": findings, "steps": results}
     (out / "report.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     info = (f"{a.mode} · {coverage['status']} · 已执行 {len(coverage['executed'])}/{coverage['total']}"
             f" · 未完成：{', '.join(coverage['skipped']) or '无'}"
             f" · 不适用：{', '.join(coverage['not_applicable']) or '无'}")
+    info += " · 实验依据核验：" + ("开启" if a.evidence else "未开启")
     detail = "；".join(reasons)
     info = info.replace("figcheck", "图表检查").replace("simcheck", "仿真检查")
     print(f"{verdict} · {info} {detail}")
@@ -210,7 +221,7 @@ def main():
 
     repair = {
         "schema": [str(HERE / "pom.py"), "schema", pom],
-        "gate(I1–I4)": [str(HERE / "gate.py"), pom] + (["--draft", str(draft)] if draft else []),
+        "gate(I1–I4)": [str(HERE / "gate.py"), pom] + (["--draft", str(draft)] if draft else []) + (["--evidence"] if a.evidence else []),
         "scan-numbers": [str(HERE / "gate.py"), pom] + (["--draft", str(draft), "--scan-numbers"] if draft else ["--scan-numbers"]),
         "figcheck": [str(x) for x in fig_args],
         "simcheck": [str(HERE / "simcheck.py"), pom],
