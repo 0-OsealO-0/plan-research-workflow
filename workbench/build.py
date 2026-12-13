@@ -28,7 +28,7 @@ def report(path, paper):
                 reasons=raw["reasons"])
 
 
-def bundle(snapshot, paper, current=None, previous=None, trials=None):
+def bundle(snapshot, paper, current=None, previous=None, trials=None, metadata=None):
     src = read(snapshot)
     doc = yaml.safe_load(paper.read_text(encoding="utf-8-sig"))
     if str(doc["paper"]["id"]) != src["project"]:
@@ -45,6 +45,8 @@ def bundle(snapshot, paper, current=None, previous=None, trials=None):
                               for r in csv.DictReader(stream)]
         data.update(question="平均窗越长，重建波形就越准确吗？",
                     hypothesis="若需保留 80 Hz 分量，5 点窗的平均重建误差低于 11 点窗。")
+    if metadata:
+        data.update(metadata, template=True)
     page = (HERE / "index.html").read_text(encoding="utf-8-sig")
     return page.replace("__STUDY__", json.dumps(data, ensure_ascii=False,
                                                  allow_nan=False).replace("<", "\\u003c"))

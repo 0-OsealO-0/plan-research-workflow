@@ -1,0 +1,272 @@
+"""研迹 desktop project manager."""
+import json
+import queue
+import threading
+import tkinter as tk
+import webbrowser
+from tkinter import messagebox, ttk
+from tkinter.scrolledtext import ScrolledText
+
+import projects as lab
+
+NAV = "#122139"
+BLUE = "#325ae0"
+INK = "#182942"
+BG = "#f2f5fa"
+
+
+def button(parent, label, action, color=BLUE):
+    return tk.Button(parent, text=label, command=action, relief="flat", cursor="hand2",
+                     bg=color, fg="white", activebackground="#2745ab", activeforeground="white",
+                     padx=14, pady=6, font=("Microsoft YaHei UI", 10))
+
+
+def textview(parent, text):
+    panel = tk.Toplevel(parent)
+    panel.title("研迹  /  审查记录")
+    panel.geometry("680x510")
+    view = ScrolledText(panel, wrap="word", padx=20, pady=18, font=("Microsoft YaHei UI", 11))
+    view.pack(fill="both", expand=True)
+    view.insert("1.0", text)
+    view.configure(state="disabled")
+    return panel
+
+
+class Desktop:
+    def __init__(self, win, root=lab.ROOT):
+        self.win, self.root = win, root
+        self.busy = False
+        self.project = None
+        self.events = queue.Queue()
+        self.root.mkdir(parents=True, exist_ok=True)
+        win.title("研迹  /  科研工作台  ·  0.2")
+        win.geometry("1050x725")
+        win.minsize(830, 650)
+        win.configure(bg=BG)
+        win.option_add("*Font", "{Microsoft YaHei UI} 10")
+        win.protocol("WM_DELETE_WINDOW", self.close)
+        nav = tk.Frame(win, bg=NAV, width=225)
+        nav.pack(side="left", fill="y")
+        nav.pack_propagate(False)
+        tk.Label(nav, text="研迹   /   LAB", bg=NAV, fg="white",
+                 font=("Microsoft YaHei UI", 18, "bold")).pack(pady=25)
+        button(nav, "＋  新建项目", self.new).pack(fill="x", padx=18)
+        self.list = tk.Listbox(nav, bg=NAV, fg="#dce8ff", selectbackground="#33517c",
+                               highlightthickness=0, relief="flat", exportselection=False)
+        self.list.pack(fill="both", expand=True, padx=18, pady=18)
+        self.list.bind("<<ListboxSelect>>", self.select)
+        button(nav, "打开项目目录", self.folder, "#284160").pack(fill="x", padx=18, pady=18)
+        main = tk.Frame(win, bg=BG)
+        main.pack(fill="both", expand=True, padx=25, pady=18)
+        self.status = tk.StringVar()
+        tk.Label(main, textvariable=self.status, bg=BG, fg=BLUE, anchor="w").pack(side="bottom", fill="x")
+        head = tk.Frame(main, bg=BG)
+        head.pack(fill="x")
+        tk.Label(head, text="研究项目", bg=BG, fg=INK,
+                 font=("Microsoft YaHei UI", 17, "bold")).pack(side="left")
+        button(head, "保存项目", self.save).pack(side="right")
+        button(head, "填入示例", self.example, "#415776").pack(side="right", padx=10)
+        self.fields = {}
+        for key, label in zip(lab.DEFAULT, ["项目标题", "研究问题", "可检验的假设"]):
+            tk.Label(main, text=label, bg=BG, fg=INK).pack(anchor="w", pady=(7, 2))
+            editor = tk.Text(main, height=1 if key == "title" else 2, wrap="word",
+                             relief="flat", padx=10, pady=6, fg=INK, undo=True)
+            editor.pack(fill="x")
+            self.fields[key] = editor
+        bar = tk.Frame(main, bg=BG)
+        bar.pack(fill="x", pady=(15, 7))
+        tk.Label(bar, text="实验历史", bg=BG, fg=INK,
+                 font=("Microsoft YaHei UI", 13, "bold")).pack(side="left")
+        button(bar, "运行降噪示例", self.run).pack(side="right")
+        tk.Label(main, text="固定模板  /  5 点与 11 点滑动平均，30 次配对仿真。项目文字不会改变实验参数。",
+                 fg="#536482", bg=BG, anchor="w").pack(fill="x")
+        actions = tk.Frame(main, bg=BG)
+        actions.pack(side="bottom", fill="x", pady=10)
+        for title, fn in [("查看工作台", self.open_run), ("实验记录", self.details),
+                          ("DSH 审查", self.preview), ("查看审查历史", self.responses)]:
+            button(actions, title, fn, BLUE if fn == self.preview else "#334768").pack(side="left", padx=(0, 7))
+        self.table = ttk.Treeview(main, columns=("time", "state", "count", "review"),
+                                  show="headings", selectmode="browse", height=6)
+        for key, title, width in zip(self.table["columns"], ["运行时间", "状态", "变化指标", "审查次数"],
+                                     [190, 95, 95, 95]):
+            self.table.heading(key, text=title)
+            self.table.column(key, width=width, anchor="center")
+        self.table.pack(fill="both", expand=True, pady=5)
+        self.table.bind("<Double-1>", lambda _: self.open_run())
+        self.refresh()
+        self.load(self.paths[0] if self.paths else None)
+        self.win.after(150, self.poll)
+
+    def fields_now(self):
+        return {k: w.get("1.0", "end-1c") for k, w in self.fields.items()}
+
+    def fill(self, values):
+        for k, w in self.fields.items():
+            w.delete("1.0", "end")
+            w.insert("1.0", values.get(k, ""))
+
+    def discard(self):
+        return self.fields_now() == self.original or messagebox.askyesno("未保存", "放弃尚未保存的修改？")
+
+    def close(self):
+        if self.busy:
+            self.status.set("后台任务运行中，请等待结束后退出。")
+        elif self.discard():
+            self.win.destroy()
+
+    def example(self):
+        if not any(self.fields_now().values()) or messagebox.askyesno("填入示例", "替换编辑框中的文字？保存后才会更新项目。"):
+            self.fill(lab.DEFAULT)
+
+    def new(self):
+        if self.discard():
+            self.load(None)
+
+    def select(self, _):
+        sel = self.list.curselection()
+        if sel and self.paths[sel[0]] != self.project:
+            if self.discard():
+                self.load(self.paths[sel[0]])
+            else:
+                self.highlight()
+
+    def highlight(self):
+        self.list.selection_clear(0, "end")
+        if self.project in self.paths:
+            i = self.paths.index(self.project)
+            self.list.selection_set(i)
+            self.list.see(i)
+
+    def refresh(self):
+        self.list.delete(0, "end")
+        self.paths = []
+        for file in sorted(self.root.glob("*/project.json"), reverse=True):
+            try:
+                self.list.insert("end", lab.read(file)["title"])
+                self.paths.append(file.parent)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+        self.highlight()
+
+    def load(self, path):
+        self.project = path
+        self.highlight()
+        self.fill(lab.read(path / "project.json") if path else {})
+        self.original = self.fields_now()
+        self.history()
+        if not self.busy:
+            self.status.set("已加载本地项目" if path else "填写研究问题，或点「填入示例」快速体验。")
+
+    def save(self):
+        try:
+            self.project = lab.save(self.root, self.fields_now(), self.project)
+        except (ValueError, OSError) as exc:
+            messagebox.showerror("保存失败", str(exc))
+            return False
+        self.original = self.fields_now()
+        self.refresh()
+        self.status.set("项目已保存，历史实验保持原有版本。")
+        return True
+
+    def history(self):
+        self.table.delete(*self.table.get_children())
+        self.items = lab.runs(self.project) if self.project else []
+        for i, path in enumerate(self.items):
+            r = lab.read(path)
+            n = len(list(path.parent.glob("reviews/*/response.json")))
+            date, time = path.parent.name.split("-")[:2]
+            self.table.insert("", "end", iid=str(i), values=(
+                f"{date[:4]}-{date[4:6]}-{date[6:]}  {time[:2]}:{time[2:4]}:{time[4:]}",
+                r["state"], len(r["changes"]) if "changes" in r else "—", n))
+        if self.items:
+            self.table.selection_set("0")
+
+    def chosen(self):
+        sel = self.table.selection()
+        if sel:
+            return self.items[int(sel[0])]
+        self.status.set("请先运行实验，或选择一条记录。")
+
+    def folder(self):
+        webbrowser.open((self.project or self.root).resolve().as_uri())
+
+    def open_run(self):
+        path = self.chosen()
+        if path and lab.read(path)["state"] == "完成":
+            webbrowser.open((path.parent / "study/workbench.html").resolve().as_uri())
+        elif path:
+            self.details()
+
+    def details(self):
+        path = self.chosen()
+        if path:
+            textview(self.win, json.dumps(lab.read(path), ensure_ascii=False, indent=2))
+
+    def submit(self, name, fn):
+        if self.busy:
+            self.status.set("已有任务在运行，请稍候。")
+            return
+        self.busy = True
+        self.status.set(name + "中…")
+        def worker():
+            try:
+                self.events.put((name, fn(), None))
+            except Exception as exc:
+                self.events.put((name, None, str(exc)))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def run(self):
+        if not self.busy and self.save():
+            project = self.project
+            self.submit("降噪实验", lambda: lab.run_demo(project))
+
+    def poll(self):
+        if not self.events.empty():
+            name, result, error = self.events.get()
+            self.busy = False
+            self.history()
+            self.status.set(name + ("失败" if error else "完成"))
+            if error:
+                messagebox.showerror(name, error)
+            elif name == "DSH 审查":
+                self.show_reviews([result])
+        self.win.after(150, self.poll)
+
+    def preview(self):
+        path = self.chosen()
+        if not path or self.busy:
+            return
+        if lab.read(path)["state"] != "完成":
+            self.details()
+            return
+        spec = lab.brief(path)
+        panel = textview(self.win, "将提交所选实验运行时的问题、假设和结果，不含此后的编辑。"
+                        "DSH 可能使用远程模型。以下为任务全文。\n\n" +
+                        json.dumps(spec, ensure_ascii=False, indent=2))
+        panel.title("发送前预览")
+        panel.grab_set()
+        def send():
+            panel.destroy()
+            self.submit("DSH 审查", lambda: lab.review(path, spec))
+        button(panel, "确认发送至 DSH", send).pack(side="bottom", pady=8, before=panel.winfo_children()[0])
+
+    def responses(self):
+        path = self.chosen()
+        if path:
+            self.show_reviews(sorted(path.parent.glob("reviews/*/response.json"), reverse=True))
+
+    def show_reviews(self, paths):
+        lines = ["DSH 建议未经核实，请对照实验数据复核。"]
+        for file in paths:
+            r = lab.read(file)
+            m = r["metrics"]
+            lines.extend(["本地复算 · " + lab.crosscheck(file.parents[2] / "run.json"),
+                          f"{file.parent.name} · {m['seconds']} 秒 · 输入 {m['input_chars']} / 输出 {m['output_chars']} 字符",
+                          r["answer"]])
+        textview(self.win, "\n\n".join(lines) if paths else "该实验暂无审查记录。")
+
+
+if __name__ == "__main__":
+    win = tk.Tk()
+    Desktop(win)
+    win.mainloop()
