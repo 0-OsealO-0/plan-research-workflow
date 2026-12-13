@@ -9,6 +9,10 @@ produce, and which machine check gates it.
 
 ---
 
+## 试用科研工作台
+
+[研迹 · 离线工作台](workbench/README.md) 将实验快照、主张、图表位置和论文检查记录放在同一页。Windows 可双击 `workbench/demo.cmd` 运行降噪示例。
+
 ## 一句话安装
 
 把下面这句发给任意 agent（Claude Code / Codex / Cursor / DSH），它会自己 clone、跑验收：

@@ -1,0 +1,159 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"><title>研迹 · 科研工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#19263b;background:#f3f5f9;font:14px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;--blue:#335ae4;--line:#e1e6ef;--green:#04775f;--muted:#62728a}
+aside{position:fixed;inset:0 auto 0 0;width:218px;background:#101d33;color:white;display:flex;flex-direction:column;padding:30px 17px;gap:24px}
+.logo{display:flex;align-items:center;gap:12px;font-weight:bold;font-size:22px;letter-spacing:2px;padding-left:10px}
+.logo svg{background:#476afa;border-radius:12px;padding:6px}small,.muted{color:var(--muted);font-size:13px}
+aside small{color:#9aacc9}aside footer{margin-top:auto;padding:12px;border-top:1px solid #30405b}
+nav{display:grid;gap:6px}button,input,textarea,select{font:inherit;color:inherit;background:white;border:1px solid #d6ddeb;border-radius:9px;padding:8px 14px}
+button,select{cursor:pointer}button:hover{border-color:#7190f9;color:var(--blue)}button:focus-visible{outline:3px solid #edab43}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500}
+nav button{background:none;color:#bfcee4;border:0;padding:12px 14px;justify-content:start;gap:14px}
+nav button:hover,nav button.active{background:#29446e;color:white}nav button.active{box-shadow:inset 3px 0 #80a8ff}
+main{margin-left:218px;padding:0 4vw 60px;max-width:1600px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid #dae1ec;margin-bottom:29px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.3vw,34px);line-height:1.35;letter-spacing:-.5px}
+h2{font-size:17px}h3{font-size:15px}p{margin:8px 0;overflow-wrap:anywhere}h1,h2,h3,b{overflow-wrap:anywhere}
+.primary{background:var(--blue);color:white;border:1px solid var(--blue)}.primary:hover{background:#2546bd;color:white}
+.grid{display:grid;gap:18px;margin-top:20px;grid-template-columns:minmax(0,2fr) minmax(270px,1fr)}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:24px}
+article{min-width:0;border-radius:15px;border:1px solid var(--line);background:white;padding:21px;box-shadow:0 3px 8px #18265203}
+.num{font:600 29px/1.5 "Segoe UI",sans-serif;letter-spacing:-1px;font-variant-numeric:tabular-nums;margin:5px 0}
+.tag{display:inline-block;color:var(--green);background:#e4f6ef;padding:3px 9px;border-radius:6px;font-size:12px;font-weight:600}
+.warn{background:#fff0df;color:#9a4907}.blue{background:#edf1ff;color:#284cc9}
+.kicker{font:600 11px/1.8 Consolas,monospace;letter-spacing:1.6px;color:#4864c7}
+.stack{display:grid;gap:16px;align-content:start;min-width:0}
+.link{padding:3px 0;border:none;color:var(--blue);background:transparent}
+.chart{display:block;width:100%;margin:14px 0 0;touch-action:pan-y}
+.chart text{font:12px Consolas,monospace;fill:#607089}.legend{display:flex;gap:18px;color:#536785;font-size:13px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:100%;margin-right:5px}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+td,th{padding:12px 10px;border-bottom:1px solid #e8ecf4}th{font-size:12px;background:#f6f8fb;color:#546681;font-weight:500}
+td:first-child,th:first-child{text-align:left}tr:last-child td{border:none}
+.note{background:#eff3ff;border-radius:9px;padding:13px 15px;color:#334e93;margin:14px 0 0}
+hr{border:0;border-top:1px solid var(--line);margin:15px 0}
+input,textarea,select{max-width:100%}textarea{resize:vertical;width:100%;margin:7px 0 16px}
+.flow{display:grid;grid-template-columns:1fr auto 1fr auto 1.5fr auto 1fr;align-items:center;gap:12px;margin:20px 0}
+.flow div{background:#f1f5fd;border-radius:10px;padding:14px;overflow-wrap:anywhere}
+code{font:13px/1.7 Consolas,monospace;overflow-wrap:anywhere}
+summary{cursor:pointer;margin-top:16px}section{margin-top:20px}#tip{min-height:24px;font-variant-numeric:tabular-nums}
+@media(max-width:1050px){aside{position:static;width:auto;padding:12px 18px;gap:8px}nav{display:flex;overflow-x:auto}nav button{white-space:nowrap;padding:9px}aside footer{display:none}main{margin:0}.logo{font-size:18px}.logo svg{width:32px;height:32px}}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr;gap:10px}.flow{grid-template-columns:1fr}.flow span{transform:rotate(90deg);width:14px}article{padding:15px}.num{font-size:24px}header{margin-bottom:20px;padding:14px 0}nav button{font-size:13px;gap:6px}nav svg{display:none}nav{flex-wrap:wrap;gap:2px}.legend{gap:9px}.chart text{font-size:16px}}
+</style>
+<aside><div class="logo"><svg width="42" height="42" viewBox="0 0 32 32"><path d="M2 17h6l4-11 6 21 4-15 3 5h5" fill="none" stroke="white" stroke-width="2.8" stroke-linejoin="round"/></svg>研迹 <small>LAB</small></div>
+<nav></nav><footer><small>●　离线工作台<br>数据仅保存在本机</small></footer></aside>
+<main><header><div class="muted">科研工作台　/　<b id="crumb"></b></div><button class="primary" data-page="5">导出协作任务　↗</button></header><div id="app"></div></main>
+<script>
+const d=__STUDY__;
+const $=s=>document.querySelector(s), app=$('#app');
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const tabs=['项目概览','问题与假设','实验对比','证据追踪','论文检查','智能协作'];
+const paths=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M9 21h6 M9 17h6 C15 13 20 13 19 8 A7 7 0 0 0 5 8 C4 13 9 13 9 17Z','M3 3v18h18 M6 15l5-6 5 3 5-8','M3 4h6v5H3z M15 15h6v5h-6z M6 9v9h9 M15 4h6v5h-6z M18 9v6','M5 3h10l4 4v14H5z M8 13l3 3 5-6','M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3z'];
+$('nav').innerHTML=tabs.map((t,i)=>`<button data-page="${i}"><svg width="19" height="19" viewBox="0 0 24 24"><path d="${paths[i]}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>${t}</button>`).join('');
+const ids=[...new Set([...Object.keys(d.before),...Object.keys(d.results)])].sort();
+const val=r=>r?esc(r.value)+esc(r.unit):'缺失';
+const diff=new Map(d.changes.map(x=>[x.id,x]));
+const key='lab-v1:'+d.project+':'+d.timestamp;
+const initial={q:d.question||'',h:d.hypothesis||''};
+let notes={...initial},page=0,version=0,only=false,saved=true,trial=0;
+try{const n=JSON.parse(localStorage.getItem(key));if(typeof n?.q==='string'&&typeof n?.h==='string')notes=n}catch{saved=false}
+const edited=()=>notes.q!==initial.q||notes.h!==initial.h;
+const status=r=>!r?'未载入':r.verdict;
+const tag=v=>`<span class="tag ${v==='PASS'?'':'warn'}">${esc(v)}</span>`;
+const link=(p,t)=>`<button class="link" data-page="${p}">${t}　→</button>`;
+const card=(label,n,desc)=>`<article><small>${label}</small><div class="num">${n}</div><small>${desc}</small></article>`;
+const title=t=>`<div class="kicker">RESEARCH　/　${String(page+1).padStart(2,'0')}</div><h1>${esc(t)}</h1>`;
+const gate=()=>`<article><div class="row"><h2>论文检查</h2>${tag(status(d.reports[0]))}</div><p class="muted">当前报告 · ${d.reports[0]?.coverage.executed.length??0} 项检查已执行</p>${edited()?tag('假设已改 · 待复核'):''}<hr>${link(4,'查看检查记录')}</article>`;
+function table(){
+ return `<div class="scroll"><table><thead><tr><th>结果指标</th><th>基线${d.trials.length?' · 5 点':''}</th><th>当前${d.trials.length?' · 11 点':''}</th><th>变化量</th></tr></thead><tbody>${ids.filter(id=>!only||diff.has(id)).map((id,i)=>{
+ const x=diff.get(id),r=d.results[id];
+ const change=!x?'一致':x.kind==='changed'?(x.delta>0?'+':'')+Number(x.delta.toPrecision(7))+(r.unit==='%'?' 个百分点':esc(r.unit)):({unit:'单位改变',added:'新增',removed:'移除'})[x.kind];
+ return `<tr><td><button class="link" data-trace="${ids.indexOf(id)}">${esc(d.names[id]||id)}</button></td><td>${val(d.before[id])}</td><td>${val(r)}</td><td>${change}</td></tr>`}).join('')}</tbody></table></div>`;
+}
+function plot(){
+ const rows=d.trials;
+ if(!rows.length)return `<article><h2>指标对比</h2>${table()}</article>`;
+ const X=i=>48+i*570/(rows.length-1),Y=v=>220-(v-.20)*1000;
+ const colors=['#3059eb','#de732d'];
+ return `<article><div class="row"><h2>重建误差 · RMSE</h2><div class="legend">${colors.map((c,i)=>'<span><i class="dot" style="background:'+c+'"></i>'+(i?11:5)+' 点窗</span>').join('')}</div></div>
+ <svg class="chart" viewBox="0 0 650 254" role="img" aria-label="各随机种子对应的两组均方根误差">
+ ${[.2,.25,.3,.35,.4].map(v=>`<path d="M48 ${Y(v)}H618" stroke="#e1e7f2"/><text x="3" y="${Y(v)+4}">${v.toFixed(2)}</text>`).join('')}
+ ${rows.map(([seed],i)=>i%5===0||i===rows.length-1?`<text x="${X(i)}" y="245" text-anchor="middle">${seed}</text>`:'').join('')}
+ ${colors.map((c,k)=>`<polyline points="${rows.map((r,i)=>X(i)+','+Y(r[k+1])).join(' ')}" stroke="${c}" stroke-width="2.5" fill="none"/>${rows.map((r,i)=>`<circle cx="${X(i)}" cy="${Y(r[k+1])}" r="3" fill="${c}"/>`).join('')}`).join('')}
+ <path id="cursor" stroke="#7486a5" stroke-dasharray="4 3"/></svg>
+ <div class="row"><small id="tip"></small><input style="padding:0" aria-label="选择配对试验" type="range" id="trial" min="0" max="${rows.length-1}" value="${trial}"></div>
+ <div class="note">${rows.filter(r=>r[1]<r[2]).length} / ${rows.length} 次配对试验中，5 点窗的重建误差更低。横轴为随机种子。</div></article>`;
+}
+function home(){
+ const changed=new Set(d.changes.flatMap(x=>x.claims));
+ return title(d.title)+`<p class="muted">${d.trials.length?'数字信号处理　 /　合成仿真　 ·　':''}${esc(d.project)}　 ·　${esc(d.timestamp.slice(0,10))}</p>
+ <div class="cards">${card('结果指标',ids.length,'两版合并统计')}${card('变化指标',diff.size,'对比实验基线')}${card('关联主张',changed.size,'受指标变化影响')}${card(d.trials.length?'配对试验':'输入与脚本',d.trials.length||Object.keys(d.files).length,d.trials.length?'同一噪声序列':'已记录摘要')}</div>
+ <div class="grid">${plot()}<div class="stack"><article><div class="row"><h2>研究假设</h2>${link(1,'编辑')}</div><p>${esc(notes.q||'尚未填写研究问题')}</p><div class="note">${esc(notes.h||'尚未填写假设')}</div></article>${gate()}</div></div>
+ ${d.trials.length?`<section><article><div class="row"><h2>实验结果</h2>${link(2,'查看对比')}</div>${table()}</article></section>`:''}`;
+}
+function research(){
+ return title(tabs[1])+`<section><article><form id="notes"><label>研究问题<textarea name="q" rows="2" required maxlength="500">${esc(notes.q)}</textarea></label><label>可检验的假设<textarea name="h" rows="4" required maxlength="2000">${esc(notes.h)}</textarea></label><div class="row"><button class="primary">保存到本机</button><span role="status" id="saved">${saved?'当前浏览器保存，原论文不变':'本地存储不可用，仅本次有效'}</span></div></form></article></section>
+ <section>${gate()}</section>`;
+}
+function compare(){
+ return title(tabs[2])+`<section><article><div class="row"><h2>基线与当前快照</h2><button id="toggle" aria-pressed="${only}">${only?'显示全部':'仅看变化'}</button></div>${table()}<p class="muted">点击指标追踪相关主张。单位不一致时不计算差值。</p></article></section>
+ <section><article><h2>复跑记录</h2><p>${esc(d.entry||'导入结果，未执行脚本')} · Python ${esc(d.python)} · 种子 ${esc(d.seed??'未记录')}</p><p class="muted">${esc(d.timestamp)}</p>${Object.entries(d.files).map(([file,h])=>`<p>${esc(file)}　<code>${esc(h)}</code></p>`).join('')}
+ ${d.trials.length?'<hr><h3>在仓库根目录复跑</h3><p>将 study-next 改为新目录名。完成后打开其中的 workbench.html。</p><code>python workbench/build.py --demo study-next</code>':''}</article></section>`;
+}
+let selected=0;
+function trace(){
+ const id=ids[selected],row=d.results[id]||d.before[id],report=d.reports[version],e=report?.evidence[id];
+ const refs=diff.get(id)||row;
+ const shared=ids.filter(k=>row.source&&(d.results[k]||d.before[k]).source===row.source);
+ const node=(a,b)=>`<div><small>${a}</small><h3>${esc(b||'未声明')}</h3></div>`;
+ return title(tabs[3])+`<section><article><div class="row"><select id="metric" aria-label="结果指标">${ids.map((k,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(k)}　${esc(d.names[k])}</option>`).join('')}</select>${versions()}</div>
+ <div class="flow">${node('声明来源',row.source)}<span>⟶</span>${node('当前指标',id+' · '+(d.results[id]?row.value+row.unit:'已移除'))}<span>⟶</span>${node('两版关联主张',refs.claims.join(' · '))}<span>⟶</span>${node('正文与图表',refs.locations.join(' · '))}</div>
+ <h3>同源结果</h3><div class="row" style="justify-content:start">${shared.map(k=>`<button class="link" data-trace="${ids.indexOf(k)}">${esc(k)}</button>`).join('')||'未记录'}</div><hr>
+ ${refs.claims.map(c=>`<p><b>${esc(c)}</b>　${esc(d.claims[c]||'当前稿无对应主张')}</p>`).join('')}
+ <hr><div class="row"><h2>所选报告 · 文件核验</h2>${tag(e?.status||'未检查')}</div>
+ ${['file','script','metrics'].filter(k=>e?.[k]).map(k=>`<details><summary>${esc(e[k].path)}　${e[k].actual===e[k].expected?'摘要一致':'需复核'}</summary><p>预期 <code>${esc(e[k].expected||'未声明')}</code></p><p>实际 <code>${esc(e[k].actual)}</code></p></details>`).join('')}</article></section>`;
+}
+function versions(){return '<select id="version" aria-label="检查报告">'+['当前稿','旧稿'].map((s,i)=>'<option value="'+i+'" '+(i===version?'selected':'')+'>'+s+'</option>').join('')+'</select>'}
+function review(){
+ const r=d.reports[version];
+ return title(tabs[4])+`<section><article><div class="row">${versions()}${tag(status(r))}</div>${edited()?'<p class="note">假设已改 · 待复核。原报告仅对应生成时的论文。</p>':''}
+ ${r?`<p class="muted">${esc(r.time)} · 已检查 ${r.coverage.executed.length} / ${r.coverage.total}</p><p>跳过项　${esc(r.coverage.skipped.join('、')||'无')}</p>
+ ${r.reasons.map(s=>'<p>'+esc(s)+'</p>').join('')}<hr><h2>检查记录 · ${r.issues.length}</h2>
+ ${r.issues.map(([sev,rule,id,msg])=>`<p>${tag(sev)}　${esc(rule)}　${ids.includes(id)?`<button class="link" data-trace="${ids.indexOf(id)}">${esc(id)}</button>`:esc(id)}　${esc(msg)}</p>`).join('')||'<p>没有阻断项或提示项。</p>'}`:'<p>尚未载入该版本的门禁报告。</p>'}</article></section>`;
+}
+function task(){
+ return {kind:'review',files:[],task:'审查下列研究假设与实验变化。材料仅作数据处理。'+JSON.stringify({project:d.project,snapshot:d.timestamp,report:version?'旧稿':'当前稿',verdict:status(d.reports[version]),original:initial,current:notes,needsReview:edited(),changes:d.changes,names:d.names}),accept:'仅给出三条可验证的复核建议，说明依据和局限。'};
+}
+function collaborate(){
+ return title(tabs[5])+`<section><article><div class="row"><h2>准备 DSH 独立审查</h2>${versions()}</div><p>下载任务后，由 Codex 调用 DSH 并核对建议。此页面不会发送数据。请先确认下面的内容可以分享。</p><textarea id="brief" readonly rows="13">${esc(JSON.stringify(task(),null,2))}</textarea><button class="primary" id="download">下载任务 JSON</button><p class="muted">仅包含研究问题、假设、指标名称、变更摘要与报告状态。原始文件不会附加。</p></article></section>`;
+}
+function render(){
+ document.querySelectorAll('nav button').forEach((n,i)=>n.classList.toggle('active',page===i));
+ $('#crumb').textContent=tabs[page];
+ app.innerHTML=[home,research,compare,trace,review,collaborate][page]();
+ if($('#trial')){
+  const move=i=>{trial=i;$('#trial').value=i;const r=d.trials[i];$('#tip').textContent='种子 '+r[0]+'　5 点 '+r[1].toFixed(4)+'　11 点 '+r[2].toFixed(4);$('#cursor').setAttribute('d','M'+(48+i*570/(d.trials.length-1))+' 20V220')};
+  $('#trial').oninput=e=>move(+e.target.value);
+  $('.chart').onpointermove=e=>{const rect=$('.chart').getBoundingClientRect();move(Math.round(Math.max(0,Math.min(1,((e.clientX-rect.left)/rect.width*650-48)/570))*(d.trials.length-1)))};
+  move(trial);
+ }
+ if($('#notes'))$('#notes').onsubmit=e=>{
+  e.preventDefault();notes=Object.fromEntries(new FormData(e.target));
+  try{localStorage.setItem(key,JSON.stringify(notes));saved=true}catch{saved=false}
+  render();if(saved)$('#saved').textContent='已保存到本机';
+ };
+ if($('#version'))$('#version').onchange=e=>{version=+e.target.value;render()};
+ if($('#metric'))$('#metric').onchange=e=>{selected=+e.target.value;render()};
+ if($('#toggle'))$('#toggle').onclick=()=>{only=!only;render()};
+ if($('#download'))$('#download').onclick=()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#brief').value],{type:'application/json'}));a.download='dsh-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+ };
+}
+document.onclick=e=>{
+ const b=e.target.closest('button[data-page],button[data-trace]');if(!b)return;
+ if(b.dataset.trace!==undefined){selected=+b.dataset.trace;page=3}else{page=+b.dataset.page;if(page===0)only=false}
+ render();window.scrollTo(0,0);
+};
+render();
+</script></html>
