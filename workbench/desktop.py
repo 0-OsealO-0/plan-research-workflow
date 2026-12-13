@@ -39,7 +39,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.2")
+        win.title("研迹  /  科研工作台  ·  0.3")
         win.geometry("1050x725")
         win.minsize(830, 650)
         win.configure(bg=BG)
@@ -77,20 +77,30 @@ class Desktop:
         bar.pack(fill="x", pady=(15, 7))
         tk.Label(bar, text="实验历史", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 13, "bold")).pack(side="left")
-        button(bar, "运行降噪示例", self.run).pack(side="right")
-        tk.Label(main, text="固定模板  /  5 点与 11 点滑动平均，30 次配对仿真。项目文字不会改变实验参数。",
+        button(bar, "＋ 自定义实验", self.custom).pack(side="right")
+        button(bar, "降噪示例", self.run, "#415776").pack(side="right", padx=8)
+        tk.Label(main, text="导入 CSV / Excel，批量对比参数。双击已完成的记录查看实验图表。",
                  fg="#536482", bg=BG, anchor="w").pack(fill="x")
         actions = tk.Frame(main, bg=BG)
         actions.pack(side="bottom", fill="x", pady=10)
         for title, fn in [("查看工作台", self.open_run), ("实验记录", self.details),
                           ("DSH 审查", self.preview), ("查看审查历史", self.responses)]:
             button(actions, title, fn, BLUE if fn == self.preview else "#334768").pack(side="left", padx=(0, 7))
+        style = ttk.Style(win)
+        style.configure("Lab.Treeview", rowheight=32, background="white", foreground=INK,
+                        fieldbackground="white", borderwidth=0)
+        style.map("Lab.Treeview", background=[("selected", "#dbe6ff")],
+                  foreground=[("selected", "#1b3c9a")])
+        style.configure("Lab.Treeview.Heading", font=("Microsoft YaHei UI", 10, "bold"))
         self.table = ttk.Treeview(main, columns=("time", "state", "count", "review"),
-                                  show="headings", selectmode="browse", height=6)
-        for key, title, width in zip(self.table["columns"], ["运行时间", "状态", "变化指标", "审查次数"],
+                                  show="headings", style="Lab.Treeview", selectmode="browse", height=5)
+        for key, title, width in zip(self.table["columns"], ["运行时间", "状态", "对比内容", "审查次数"],
                                      [190, 95, 95, 95]):
             self.table.heading(key, text=title)
             self.table.column(key, width=width, anchor="center")
+        scrollbar = ttk.Scrollbar(main, command=self.table.yview)
+        self.table.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y", pady=5)
         self.table.pack(fill="both", expand=True, pady=5)
         self.table.bind("<Double-1>", lambda _: self.open_run())
         self.refresh()
@@ -176,10 +186,21 @@ class Desktop:
             n = len(list(path.parent.glob("reviews/*/response.json")))
             date, time = path.parent.name.split("-")[:2]
             self.table.insert("", "end", iid=str(i), values=(
-                f"{date[:4]}-{date[4:6]}-{date[6:]}  {time[:2]}:{time[2:4]}:{time[4:]}",
-                r["state"], len(r["changes"]) if "changes" in r else "—", n))
+                f"{date[:4]}-{date[4:6]}-{date[6:]}  {time[:2]}:{time[2:4]}:{time[4:6]}",
+                r["state"], self.summary(r), n))
         if self.items:
             self.table.selection_set("0")
+
+    @staticmethod
+    def summary(r):
+        if r.get("template") == "series":
+            return f'{len(r.get("groups", []))} 组参数'
+        return "降噪示例"
+
+    def custom(self):
+        if not self.busy and self.save():
+            import series_dialog
+            series_dialog.show(self, button)
 
     def chosen(self):
         sel = self.table.selection()
@@ -224,7 +245,14 @@ class Desktop:
         if not self.events.empty():
             name, result, error = self.events.get()
             self.busy = False
+            prior = self.table.selection()
+            selected = self.items[int(prior[0])] if prior else None
             self.history()
+            focus = result if result in self.items else selected
+            if focus in self.items:
+                item = str(self.items.index(focus))
+                self.table.selection_set(item)
+                self.table.see(item)
             self.status.set(name + ("失败" if error else "完成"))
             if error:
                 messagebox.showerror(name, error)
@@ -240,7 +268,7 @@ class Desktop:
             self.details()
             return
         spec = lab.brief(path)
-        panel = textview(self.win, "将提交所选实验运行时的问题、假设和结果，不含此后的编辑。"
+        panel = textview(self.win, "将提交运行时的问题、假设、参数与汇总结果。请检查是否含敏感数据。"
                         "DSH 可能使用远程模型。以下为任务全文。\n\n" +
                         json.dumps(spec, ensure_ascii=False, indent=2))
         panel.title("发送前预览")

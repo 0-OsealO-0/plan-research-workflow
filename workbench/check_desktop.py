@@ -45,6 +45,33 @@ def check(root):
     assert len(ui.paths) == 2
     ui.load(path.parents[2])
     assert len(ui.items) == 2
+    ui.custom()
+    window.update()
+    dialog = window.grab_current()
+
+    def widgets(parent):
+        for child in parent.winfo_children():
+            yield child
+            yield from widgets(child)
+
+    controls = {w.cget("text"):w for w in widgets(dialog) if isinstance(w, tk.Button)}
+    data = root / "data.csv"
+    data.write_bytes(b"value,reference\n" + b"2,1\n"*15)
+    with patch("tkinter.filedialog.askopenfilename", return_value=str(data)):
+        controls["导入文件"].invoke()
+    window.update()
+    assert controls["运行并生成对比图"].winfo_ismapped()
+    controls["运行并生成对比图"].invoke()
+    deadline = time.monotonic() + 30
+    while ui.busy and time.monotonic() < deadline:
+        window.update()
+        time.sleep(.05)
+    assert not ui.busy and lab.read(ui.chosen())["template"] == "series"
+    assert len(lab.read(ui.chosen())["metrics"]) == 3
+    ui.preview()
+    window.update()
+    assert window.grab_current()
+    window.grab_current().destroy()
     window.destroy()
 
 

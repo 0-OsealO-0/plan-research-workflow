@@ -11,7 +11,7 @@ produce, and which machine check gates it.
 
 ## 试用科研工作台
 
-[研迹 · 离线工作台](workbench/README.md) 将实验快照、主张、图表位置和论文检查记录放在同一页。Windows 双击 `workbench/desktop.cmd` 进入项目管理、实验历史和 DSH 审查。单次运行降噪示例可用 `workbench/demo.cmd`。
+[研迹 · 离线工作台](workbench/README.md) 将实验快照、主张、图表位置和论文检查记录放在同一页。Windows 双击 `workbench/desktop.cmd` 导入 CSV / XLSX、对比多组实验、导出科研图表并发起 DSH 审查。单次运行降噪示例可用 `workbench/demo.cmd`。
 
 ## 一句话安装
 
