@@ -213,3 +213,7 @@ agents/openai.yaml            agent 清单
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。
+
+## 电子信息实验示例
+
+[滑动平均降噪实验](examples/denoise/README.md) 用 30 次配对仿真演示从实验复跑、旧稿阻断到主张和图表追溯的全过程。
