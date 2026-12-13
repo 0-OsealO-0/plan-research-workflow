@@ -69,6 +69,7 @@ def checks(tmp):
 
     case("smoke", [ROOT / "tests" / "run_smoke.py"], lambda out: re.search(r"\b[1-9]\d* passed", out))
     case("integrity", [ROOT / "tests" / "test_integrity.py"])
+    case("experiment", [ROOT / "tests" / "test_review.py"])
     case("bench", [SCRIPTS / "bench.py"], lambda out: all(x in out for x in ("env_errors=0", "good", "bad")))
     case("doc_check", [SCRIPTS / "doc_check.py"])
     case("doctor(good)", [SCRIPTS / "doctor.py", GOOD])

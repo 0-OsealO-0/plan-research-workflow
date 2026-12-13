@@ -44,6 +44,10 @@ def check_doc(doc: Path, problems: list):
         # 只检查「命令/表格」语境里的脚本；yaml 示例里的文件名不查
         if "python" not in line.lower() and "scripts" not in line:
             continue
+        # The argument to experiment.py --run belongs to the paper directory.
+        prefix = text[line_start:m.start()]
+        if "experiment.py" in prefix and re.search(r"--run(?:=|\s+)$", prefix):
+            continue
         cands = [SCRIPTS / name, ROOT / "tests" / name]
         p = next((c for c in cands if c.exists()), None)
         if p is None:

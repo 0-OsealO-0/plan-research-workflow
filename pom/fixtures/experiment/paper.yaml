@@ -1,0 +1,14 @@
+version: 0.1
+paper: {id: 延迟实验 · 合成示例, type: experimental, title: 合成延迟}
+claims:
+  - id: C1
+    text: 平均耗时 12 ms
+    support: experiment
+    evidence: {results: [R1]}
+  - id: C2
+    text: 最短耗时 10 ms
+    support: experiment
+    evidence: {results: [R2]}
+results:
+  - {id: R1, name: 平均耗时, value: 12, unit: ms, source: {file: samples.txt}, locations: [§3.1, 图2]}
+  - {id: R2, name: 最短耗时, value: 10, unit: ms, source: {file: samples.txt}, locations: [表1]}

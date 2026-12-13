@@ -21,7 +21,7 @@ python pom/scripts/pipeline.py paper.yaml --draft <稿.md>   # schema→gate→�
 ## 一条命令验收
 
 ```bash
-python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (8/8 cases)
+python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (9/9 cases)
 python pom/scripts/repro_init.py --dir <稿件目录>   # 生成 repro/ 最小可复现包
 python pom/scripts/bench.py               # 12 项检查器 + good/bad + 8 条 strict/F5/F6/sim/图规范回归
 python pom/tests/run_smoke.py             # 冒烟测试
@@ -72,6 +72,7 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `scripts/regress.py` | W6 合流回归：在真实稿上跑 gate + compliance（给了 `--docx` 才跑 template_check），把 block/report 计数冻结到 `tests/regression/<case>.json`；漂移退出 1，`--all` 按 `regress-cases.yaml` 全跑 |
 | `scripts/start.py` | 起步桥：`--stage draft` 从正文生成 paper.yaml 骨架 + 起步卡；`--stage data` 生成 data-card 与骨架；`none/idea/submit` 只出引导卡 |
 | `scripts/doc_check.py` | 文档与实现一致性 |
+| `scripts/experiment.py` | 复跑、版本对比、复核清单与离线证据图 |
 | `scripts/repro_init.py` | 生成最小可复现包 `repro/`（README/env.txt/run.sh/run.ps1/seeds.py/manifest.json；`--force` 才覆盖） |
 | `scripts/template_import.py` | 从用户上传的 .docx 抽版式规格 → `templates/<id>/template.yaml` |
 | `scripts/render_docx.py` | 按 template.yaml 渲染 .docx（封面/声明/AI 表/目录域/页码/字号），统一图/表编号空格、表注排成 9pt 小注；`--update-toc` 用 Word 自动生成带页码的目录；`--cover` 缺省跟随 `rules.cover`，期刊模板可显式 `--cover 0`；`--drop-extra` 按模板白名单剥离额外一级节（一稿两出）；支持 Markdown 图片（按 `figure_width_mm`）与三线表渲染 |
@@ -148,3 +149,19 @@ python pom/scripts/pipeline.py project/paper.yaml --draft project/draft.md --evi
 在 report.json 中按 `findings.evidence.R1` 查看预期与实际摘要、关联主张及正文或图表位置。共享数据改变时检查所有关联结果。请先复核受影响的结论，再决定是否更新基线。仅改变 JSON 排版也会改变文件摘要。
 
 此选项默认关闭。缺少声明、摘要、主张关联或位置时，validate 返回 INCOMPLETE，release 阻断。声明的文件不存在、路径越界、摘要不符、输出值或单位不一致、引用未知结果均阻断。检查器不执行论文附带的代码，位置来自人工声明。通过检查不能证明实验因果关系、图表内容正确或已在其他机器复现。
+
+## 重跑和对比两个版本
+
+在仓库根目录运行下面的合成示例。先将 `pom/fixtures/experiment` 复制为 `demo`，阅读其中的 measure.py。示例只演示实验对比，未填写投稿所需的摘要。
+
+```sh
+python pom/scripts/experiment.py demo/paper.yaml --run measure.py --input samples.txt --seed 42 --out demo/v1
+# 把 demo/samples.txt 的 10 14 改成 10 18
+python pom/scripts/experiment.py demo/paper.yaml --run measure.py --input samples.txt --seed 42 --baseline demo/v1/snapshot.json --out demo/v2
+python pom/scripts/experiment.py demo/paper.yaml --metrics demo/v2/metrics.json --baseline demo/v2/snapshot.json --out demo/review
+```
+
+- 仅对已审阅的可信 Python 程序用 `--run`。入口与可重复指定的 `--input` 相对论文目录，程序在临时副本中运行，超时默认 120 秒。临时目录不隔离系统权限，子进程继承当前环境。脚本需向标准输出写出完整的结果 JSON，日志请用标准错误。按需在脚本中读取 REPRO_SEED 并初始化随机库。PYTHONHASHSEED 在启动前设置。
+- 已有结果用 `--metrics`，此路径不运行实验。所有其他路径相对命令运行目录。默认对比论文，指定同项目历史 snapshot.json 时另行对比旧版本。每次选新输出目录。两种对比均一致返回 0，任一存在指标变化返回 1，输入或运行错误返回 2。单位改变时不计算差值。
+- 用浏览器打开 v2/index.html，在两种对比中切换，按文件、主张或图号筛选。impact.md 给出复核清单，metrics.json 保存输出，snapshot.json 保存新旧值、关联位置和运行环境。例中平均耗时增加 2 ms，复核 C1、§3.1 和图2。第三次对比与 v2 一致，仍需复核论文。
+- 声明的来源和图号来自 paper.yaml。实验对比按结果 ID 检查数值与单位，不验证脚本是否实际读取声明数据。发布前仍需用 `--evidence` 校验文件。快照记录运行时 Python、系统、已安装包版本、种子和复制的文件摘要，不安装依赖或自动还原机器环境。归档时另存输入、脚本和环境锁文件。

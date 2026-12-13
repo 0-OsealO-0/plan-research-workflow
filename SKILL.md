@@ -653,7 +653,7 @@ python pom/scripts/acceptance.py    # 一键验收，含科研一致性回归
 
 `ledger2yaml.py` 从旧账本的「支撑类型」和「证据位置」两格合并取 `[n]` 引文：只写一格也算，两格都空才算没引文；`support_note` 保留原格文字。
 
-实验论文需要追溯时，给 pipeline.py 加 `--evidence`，投稿前配合 `--mode release`。按 pom/README.md 核对原始数据、脚本、输出及受影响的主张和图表，禁止自动刷新基线摘要。默认 validate 模式下，覆盖不完整返回 3。请检查 `report.json` 的 verdict 和 coverage。`export_tex.py` 只出骨架与 `.bib`，不迁正文；本机无 LaTeX，未做真实编译验证。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。
+对比实验版本时，用 `pom/scripts/experiment.py` 导入已有 metrics.json 或显式重跑已审阅的可信脚本，查看 impact.md 与 index.html。实验论文需要追溯时，给 pipeline.py 加 `--evidence`，投稿前配合 `--mode release`。按 pom/README.md 核对原始数据、脚本、输出及受影响的主张和图表，禁止自动刷新基线摘要。默认 validate 模式下，覆盖不完整返回 3。请检查 `report.json` 的 verdict 和 coverage。`export_tex.py` 只出骨架与 `.bib`，不迁正文；本机无 LaTeX，未做真实编译验证。门禁只查结构完整（I1 主张有证据、I2 数字三处一致、I3 贡献有实验、I4 引用已核验），**不查引文是否支持该句**；`tone-hint` 只报不拦且不可当 AI 味判据。规格见 `pom/spec/pom-v0.1.md`，迁移坑见 `pom/docs/migrate-guide.md`。
 
 
 
