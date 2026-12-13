@@ -23,7 +23,11 @@ import os
 import re
 import sys
 
-CITATION = re.compile(r"\[(\d+(?:\s*[,，、\-–]\s*\d+)*)\]")
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pom.scripts.verification import parse_citations, verified
+
 REF_HEAD = re.compile(
     r"^[ \t]{0,3}#{1,6}[ \t]*(参考文献|文献目录|references?|bibliography)[ \t]*$",
     re.IGNORECASE | re.MULTILINE,
@@ -96,22 +100,6 @@ SECTIONS = {
 }
 
 
-def parse_citations(text):
-    nums = set()
-    for m in CITATION.finditer(text):
-        for part in re.split(r"[,，、]", m.group(1)):
-            part = part.strip()
-            if re.search(r"[\-–]", part):
-                a, b = re.split(r"[\-–]", part)
-                if a.strip().isdigit() and b.strip().isdigit():
-                    lo, hi = int(a), int(b)
-                    if 0 < hi - lo < 200:
-                        nums.update(range(lo, hi + 1))
-            elif part.isdigit():
-                nums.add(int(part))
-    return nums
-
-
 def strip_code(text):
     return re.sub(r"```.*?```", "", text, flags=re.DOTALL)
 
@@ -164,20 +152,14 @@ def load_citations_csv(path):
         if not reader.fieldnames:
             raise ValueError("CSV 没有表头")
         fields = {name.strip().lower(): name for name in reader.fieldnames}
-        vname_key = fields.get("verified_by")
-        vflag_key = fields.get("verified")
         for row in reader:
-            raw_id = row.get(fields.get("id", "id"), "").strip()
+            raw_id = (row.get(fields.get("id", "id")) or "").strip()
             if not raw_id:
                 continue
-            try:
-                eid = int(re.sub(r"\D", "", raw_id) or "-1")
-            except ValueError:
-                continue
-            vname = (row.get(vname_key, "") if vname_key else "").strip()
-            vflag = (row.get(vflag_key, "") if vflag_key else "").strip().lower()
-            verified = "y" if (vname and vname.lower() not in ("n", "no", "未核验")) else vflag
-            rows[eid] = verified
+            eid = int(re.sub(r"\D", "", raw_id) or "-1")
+            if eid in rows:
+                raise ValueError(f"重复引用 id: {eid}")
+            rows[eid] = verified({k: row.get(v) for k, v in fields.items()})
     return rows
 
 
@@ -400,9 +382,9 @@ def check(path, ftype, min_words, max_words, citations_csv):
         extra = sorted(set(csv_rows) - cited)
         if extra:
             warn.append("[csv] citations.csv 有条目未被正文引用：%s" % extra)
-        unverified = sorted(i for i in cited & set(csv_rows) if csv_rows[i] != "y")
+        unverified = sorted(i for i in cited & set(csv_rows) if not csv_rows[i])
         if unverified:
-            warn.append("[csv] 引用的条目未核验（verified != y）：%s" % unverified)
+            crit.append("[csv] 引用的条目未核验：%s" % unverified)
         if len(csv_rows) != len(ids):
             warn.append(
                 "[csv] citations.csv 条目数（%d）与文献表条目数（%d）不一致"

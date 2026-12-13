@@ -8,6 +8,10 @@
 退出码: 0 正常, 2 输入错误。
 """
 import argparse
+if __package__:
+    from .verification import verified
+else:
+    from verification import verified
 import hashlib
 import json
 import sys
@@ -74,7 +78,7 @@ def cmd_stats(doc):
     print(f"no citation/result: {len(no_ev)} {no_ev[:10]}")
     unfals = [c["id"] for c in claims if c.get("falsifiable") is False]
     print(f"falsifiable=false: {len(unfals)} {unfals}")
-    unver = [c["id"] for c in doc["citations"] if not (c.get("verified_by") or "").strip()]
+    unver = [c["id"] for c in doc["citations"] if not verified(c)]
     print(f"citations unverified: {len(unver)}")
     return 0
 

@@ -26,22 +26,18 @@ from pathlib import Path
 
 import yaml
 
-TEXT_EXT = {".md", ".markdown", ".txt"}
+
+if __package__:
+    from .manuscript import find_draft
+else:
+    from manuscript import find_draft
+
 DATA_EXT = {".csv", ".tsv"}
 
 
 def slugify(s: str) -> str:
     s = re.sub(r"[^\w\u4e00-\u9fff-]+", "-", s.strip()).strip("-")
     return s[:40] or "paper"
-
-
-def find_draft(d: Path) -> Path | None:
-    cands = [p for p in d.rglob("*") if p.suffix.lower() in TEXT_EXT and p.is_file()]
-    if not cands:
-        return None
-    # 优先名字里带 draft/正文/论文 的，其次最大文件
-    ranked = sorted(cands, key=lambda p: (not re.search(r"draft|正文|论文|thesis", p.name, re.I), -p.stat().st_size))
-    return ranked[0]
 
 
 def skeleton(title: str, pid: str, ptype: str = "design") -> dict:
@@ -215,9 +211,13 @@ def main() -> int:
         return 2
 
     if a.stage == "draft":
-        draft = Path(a.draft) if a.draft else find_draft(d)
+        try:
+            draft = find_draft(d / "paper.yaml", a.draft)
+        except (ValueError, OSError) as exc:
+            print(f"E: {exc}", file=sys.stderr)
+            return 2
         if not draft or not draft.exists():
-            print(f"E: {d} 下找不到正文（--draft 指定）", file=sys.stderr)
+            print(f"E: {d} 下找不到唯一正文（--draft 指定）", file=sys.stderr)
             return 2
         return do_draft(d, draft, a.title)
     if a.stage == "data":

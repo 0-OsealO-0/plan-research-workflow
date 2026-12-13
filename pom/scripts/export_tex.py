@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """export_tex.py — citations.csv → refs.bib + 可编译 LaTeX 骨架（最小版）。
 
 用法:
@@ -9,6 +9,10 @@
 退出码: 0 生成成功（可含 warning），1 有阻断（条目缺必要字段），2 环境错误。
 """
 import argparse
+if __package__:
+    from .verification import verified
+else:
+    from verification import verified
 import csv
 import re
 import shlex
@@ -236,8 +240,8 @@ def main(argv=None):
             blocked.append(f"[BIB] id={r['id']}: 缺 {miss}")
             continue
         entries.append(to_bib(r))
-        if not (r.get("verified_by") or "").strip():
-            warns.append(f"[BIB] id={r['id']}: 未核验（verified_by 空），投稿前必须核")
+        if not verified(r):
+            warns.append(f"[BIB] id={r['id']}: 未核验（核对 verified_by），投稿前必须核")
         src = (r.get("doi_or_url") or "").strip()
         if src.startswith("http") and "doi.org" not in src and r.get("type", "J").upper().startswith("J"):
             warns.append(f"[BIB] id={r['id']}: 期刊条目只有 URL 无 DOI")

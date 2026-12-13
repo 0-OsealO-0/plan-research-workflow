@@ -9,6 +9,12 @@ import re
 import sys
 from pathlib import Path
 
+
+if __package__:
+    from .verification import verified
+else:
+    from verification import verified
+
 SUPPORT_MAP = [
     ("文献", "literature"),
     ("推导", "derivation"),
@@ -72,11 +78,16 @@ def parse_citations(path: Path):
         for row in csv.DictReader(fh):
             if not row.get("id"):
                 continue
+            verifier = (row.get("verified_by") or "").strip()
+            if verified(row):
+                verifier = verifier or "verified"
+            elif verifier and verified({"verified_by": verifier}):
+                verifier = "unverified"
             out.append(
                 {
                     "id": str(row["id"]).strip(),
                     "doi_or_url": (row.get("doi_or_url") or "").strip(),
-                    "verified_by": (row.get("verified_by") or "").strip(),
+                    "verified_by": verifier,
                     "supports": (row.get("supports") or "").strip(),
                 }
             )
@@ -194,4 +205,3 @@ def main():
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

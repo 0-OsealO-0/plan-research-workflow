@@ -129,7 +129,7 @@ python pom/scripts/pipeline.py paper.yaml --draft 稿.md
 python pom/scripts/acceptance.py
 ```
 
-现状：冒烟 13/13、基准 11 项、验收 7/7。门禁只查结构完整，不查引文是否支持该句。详见 `pom/README.md`。
+运行 `python pom/scripts/acceptance.py` 验收。默认模式下，检查不完整会返回退出码 3。门禁只查结构完整，不查引文是否支持该句。详见 `pom/README.md`。
 
 ## 快速开始
 

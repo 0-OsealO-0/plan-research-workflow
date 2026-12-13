@@ -18,6 +18,13 @@ except ImportError:
     print("missing dependency: pyyaml", file=sys.stderr)
     raise SystemExit(2)
 
+if __package__:
+    from .measurements import check_i2, body_text, NUMBER, number, normalize, unit_after, matches
+    from .verification import parse_citations, verified
+else:
+    from measurements import check_i2, body_text, NUMBER, number, normalize, unit_after, matches
+    from verification import parse_citations, verified
+
 SUPPORT_FREE = {"assumption", "author"}
 
 
@@ -30,7 +37,7 @@ def load_pom(path):
 
 
 def cite_ids(text):
-    return sorted({m for m in re.findall(r"\[(\d+)\]", text)}, key=int)
+    return [str(n) for n in sorted(parse_citations(text))]
 
 
 def check_i1(claims):
@@ -73,68 +80,26 @@ def check_i3(contributions, claims, redteam):
 
 def check_i4(citations, draft_text):
     out = []
-    by_id = {c["id"]: c for c in citations or []}
-    unverified = [c["id"] for c in citations or [] if not (c.get("verified_by") or "").strip()]
-    if unverified:
-        out.append(("report", "I4", "-", f"{len(unverified)} 条文献无 verified_by: {unverified[:10]}"))
-    if draft_text is not None:
-        pending = []
-        for cid in cite_ids(draft_text):
-            if cid not in by_id:
-                out.append(("block", "I4", cid, "正文引用在 citations 中不存在"))
-            elif (by_id[cid].get("verified_by") or "").strip() == "pending":
-                pending.append(cid)
-            elif not (by_id[cid].get("verified_by") or "").strip():
-                out.append(("block", "I4", cid, "正文引用了未核验文献"))
-        if pending:
-            head = "、".join(pending[:8]) + ("…" if len(pending) > 8 else "")
-            out.append(("block", "I4", "-", f"{len(pending)} 条引文待核验（{head}）：补 DOI 后跑 verify_refs"))
-    return out
-
-
-DIGITS = "零一二三四五六七八九"
-
-
-def zh_num(n: int) -> str:
-    """1..9999 -> 中文数字（够用即可：三、十二、三百）。"""
-    if n <= 0:
-        return "零"
-    if n < 10:
-        return DIGITS[n]
-    if n < 20:
-        return "十" + (DIGITS[n % 10] if n % 10 else "")
-    if n < 100:
-        return DIGITS[n // 10] + "十" + (DIGITS[n % 10] if n % 10 else "")
-    if n < 1000:
-        rest = n % 100
-        tail = "" if rest == 0 else ("零" + zh_num(rest) if rest < 10 else zh_num(rest))
-        return DIGITS[n // 100] + "百" + tail
-    rest = n % 1000
-    tail = "" if rest == 0 else ("零" + zh_num(rest) if rest < 10 else zh_num(rest))
-    return DIGITS[n // 1000] + "千" + tail
-
-
-def value_forms(value) -> list:
-    forms = [str(value)]
-    try:
-        n = int(float(value))
-    except (TypeError, ValueError):
-        return forms
-    forms.append(zh_num(n))
-    return forms
-
-
-def check_i2(results, draft_text):
-    out = []
-    if not results:
-        out.append(("report", "I2", "-", "未声明 results，数字一致性未检查"))
-        return out
-    if draft_text is None:
-        out.append(("report", "I2", "-", "未给 --draft，数字一致性未检查"))
-        return out
-    for r in results:
-        if not any(f in draft_text for f in value_forms(r.get("value"))):
-            out.append(("block", "I2", r["id"], f"正文找不到 {r.get('name')}={r.get('value')}{r.get('unit','')}"))
+    by_id = {}
+    for c in citations or []:
+        cid = str(c["id"])
+        if cid in by_id:
+            out.append(("block", "I4", cid, "重复引用 id"))
+        by_id[cid] = c
+    cited = set(cite_ids(draft_text or ""))
+    pending = []
+    for cid in sorted(cited, key=int):
+        if cid not in by_id:
+            out.append(("block", "I4", cid, "正文引用在 citations 中不存在"))
+        elif str(by_id[cid].get("verified_by")).strip().casefold() == "pending":
+            pending.append(cid)
+        elif not verified(by_id[cid]):
+            out.append(("block", "I4", cid, "正文引用了未核验文献，核对 verified_by"))
+    if pending:
+        out.append(("block", "I4", "-", f"{len(pending)} 条引文待核验：{'、'.join(pending)}"))
+    for cid in sorted(by_id.keys() - cited):
+        if not verified(by_id[cid]):
+            out.append(("report", "I4", cid, "未核验文献"))
     return out
 
 
@@ -142,18 +107,19 @@ def check_numbers(draft_text, results):
     """报“正文里有、但 results 没声明”的数字（只报不拦）。"""
     if draft_text is None:
         return []
-    text = re.sub(r"(?m)^\s*#+.*$", " ", draft_text)  # 去掉标题行（含 2.1 这类节号）
-    text = re.sub(r"\[[^\]]*\]", " ", text)
-    text = re.sub(r"§\s*\d+(?:\.\d+)*", " ", text)
-    text = re.sub(r"(图|表)\s*\d+(?:[-–]\d+)?", " ", text)
-    text = re.sub(r"1[89]\d{2}|20\d{2}", " ", text)
-    text = re.sub(r"10\.\d{4,}", " ", text)
-    declared = set()
-    for r in results or []:
-        for f in value_forms(r.get("value")):
-            declared.add(f)
-    found = [t for t in re.findall(r"\d+(?:\.\d+)?", text)]
-    undeclared = sorted({t for t in found if t not in declared})
+    text = body_text(draft_text)
+    declared = [(number(normalize(r.get("value"))), normalize(r.get("unit") or "").strip())
+                for r in results or []]
+    undeclared = set()
+    for m in NUMBER.finditer(text):
+        raw = m.group()
+        if not re.search(r"\d", raw) or re.fullmatch(r"(?:1[89]|20)\d\d|10\.\d{4,}", raw):
+            continue
+        value = number(raw)
+        tail = text[m.end():m.end()+64]
+        if not any(matches(value, unit_after(tail, u), v, u) for v, u in declared):
+            undeclared.add(raw)
+    undeclared = sorted(undeclared)
     if undeclared:
         return [("report", "I2s", "-", f"正文有 {len(undeclared)} 个未声明数字: {undeclared[:20]}")]
     return []
@@ -164,13 +130,13 @@ RULE_DOC = {
            "claim 的 support 是 literature/experiment 却既无 citations 也无 results，或不可证伪又没写处置。",
            "补证据（文献 DOI/结果 id），或把 support 改成 design_assumption 并在正文写「未验证」。"),
     "I2": ("正文数字必须与 results 一致",
-           "results 里声明的数字在草稿里找不到同一数值。",
+           "指标附近的数值或单位不符，或草稿里找不到对应量。",
            "改正文或改 results；两处数字必须来自同一处。"),
     "I3": ("贡献必须挂到主张",
            "contribution 的 claims 为空，或引用了不存在的主张。",
            "把贡献接到已有主张；悬空的主张要么接上，要么写进 redteam 处置表。"),
     "I4": ("引文必须核验且正文存在",
-           "正文引用编号在 citations 里没有，或该条 verified_by 为空。",
+           "正文引用编号缺失或重复，或核验状态未通过。",
            "先 import_citations/verify_refs 补核验，再改正文引用。"),
 }
 
@@ -235,7 +201,9 @@ def main():
 
     if a.json:
         Path(a.json).write_text(
-            json.dumps({"blocks": blocks, "reports": reports}, ensure_ascii=False, indent=2),
+            json.dumps({"blocks": blocks, "reports": reports,
+                        "has_results": bool(doc.get("results")),
+                        "paper_type": doc.get("paper", {}).get("type")}, ensure_ascii=False, indent=2),
             encoding="utf-8",
             newline="\n",
         )

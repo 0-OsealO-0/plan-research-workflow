@@ -7,6 +7,12 @@ import argparse
 import sys
 from pathlib import Path
 
+if __package__:
+    from .manuscript import candidates_in
+else:
+    from manuscript import candidates_in
+
+
 MAP = """\
 论文流水线 · 三入口
 
@@ -33,16 +39,16 @@ MAP = """\
 
 
 def detect(dir_: Path):
-    drafts = sorted(p for p in dir_.glob("*.md") if not p.name.startswith(("contrib-", "receipt", "runlog")))
+    drafts = candidates_in(dir_)
     pom = dir_ / "paper.yaml"
     print(f"目录: {dir_}")
-    print(f"  {len(drafts)} 个 .md；paper.yaml {'有' if pom.exists() else '无'}")
-    if drafts and not pom:
+    print(f"  {len(drafts)} 个候选正文；paper.yaml {'有' if pom.exists() else '无'}")
+    if drafts and not pom.exists():
         print("→ 下一步：先从主张账本生成 paper.yaml（scripts/ledger2yaml.py）")
-    elif pom and drafts:
+    elif pom.exists() and len(drafts) == 1:
         print(f"→ 下一步：python scripts/gate.py {pom.name} --draft {drafts[0].name}")
-    elif pom:
-        print("→ 下一步：补正文，再跑 gate")
+    elif pom.exists():
+        print("→ 下一步：指定唯一正文 --draft，再跑 gate")
     else:
         print("→ 下一步：先写 200 字摘要 + 3 条主张")
 
@@ -114,4 +120,3 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-

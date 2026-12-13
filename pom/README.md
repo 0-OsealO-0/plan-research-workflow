@@ -21,10 +21,10 @@ python pom/scripts/pipeline.py paper.yaml --draft <稿.md>   # schema→gate→�
 ## 一条命令验收
 
 ```bash
-python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (7/7 cases)
+python pom/scripts/acceptance.py          # 末行 == acceptance: PASS (8/8 cases)
 python pom/scripts/repro_init.py --dir <稿件目录>   # 生成 repro/ 最小可复现包
 python pom/scripts/bench.py               # 12 项检查器 + good/bad + 8 条 strict/F5/F6/sim/图规范回归
-python pom/tests/run_smoke.py             # 冒烟 24 条
+python pom/tests/run_smoke.py             # 冒烟测试
 python pom/scripts/doc_check.py           # 本文件/迁移指南/spec 与实现是否一致
 powershell -File pom/scripts/demo.ps1            # 三分钟 demo：help → pipeline → 产物（会打印 DEMO PASS）
 python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.txt   # spec 收了多少原文数字
@@ -43,6 +43,9 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 | `docs/migrate-guide.md` | 旧资产迁移五步 + 已知坑 |
 | `scripts/pom.py` | `migrate` / `schema` / `view` / `receipt` |
 | `scripts/gate.py` | I1–I4 门禁（`--draft`、`--scan-numbers`） |
+| `scripts/measurements.py` | I2 标量、单位与同指标局部比对 |
+| `scripts/verification.py` | 引用编号解析和统一核验状态 |
+| `scripts/manuscript.py` | 正文候选白名单、空稿检查 |
 | `scripts/doctor.py` | 稿件目录体检 |
 | `scripts/pipeline.py` | 全管道一键跑（`--out`、`--no-html`、`--report` 附语言报告）；`--strict-claims` 透传给 figcheck |
 | `scripts/figcheck.py` | 图检查（`--base`）：F8 成图宽超版心、F9 字号 <7pt、F10 线宽 <0.5pt、F11 红绿同图，均只 report，阈值可在 `paper.yaml` 的 `figure_spec` 覆盖；`--strict-claims` 把空 `caption_claim` 升为 block |
@@ -112,9 +115,10 @@ python pom/scripts/replay_coverage.py --spec spec.yaml --original txt/original.t
 - 真实图与真实仿真的资产质量（缺资产时只在合成用例上验证过）；
 - 投稿合规（highlights 字数、CRediT、AI 声明、双盲脱敏、预警名单）——计划在后续阶段补。
 
+## 如何判断检查是否完整
 
+运行 `python pom/scripts/pipeline.py paper.yaml --draft draft.md --mode validate`。省略正文路径时，只自动选择唯一匹配的常用稿件名。多个候选请显式指定。空稿或无效的显式路径返回 ERROR（2）。
 
+查看 `report.json` 中的 verdict、coverage 和 findings。PASS（0）表示适用检查通过，BLOCK（1）表示存在阻断项。缺稿、实验缺结果或数字无法绑定到指标时，若无其他阻断，默认返回 INCOMPLETE（3）。探索阶段用 explore 可让 INCOMPLETE 返回 0，发布前用 release 将其作为 BLOCK。自动化应同时检查 verdict 和跳过项。
 
-
-
-
+数字核对支持常用时间单位换算，区分百分比与百分点。指标绑定依赖附近文字，仍需人工复核跨句、表格及同名指标。提供引用 CSV 时，仓库根目录下的引用检查器 将已引用但核验状态为空或待核验的记录列为严重问题。核验标记不能证明原文支持论断。

@@ -11,14 +11,18 @@ import subprocess
 import sys
 from pathlib import Path
 
+
+if __package__:
+    from .manuscript import find_draft
+else:
+    from manuscript import find_draft
+
 HERE = Path(__file__).resolve().parent
 PY = sys.executable
 CHECKERS = ["pom.py", "gate.py", "figcheck.py", "simcheck.py", "tone-hint.py"]
 
 CHECKS = [
     ("paper.yaml 存在", lambda d: (d / "paper.yaml").exists(), "先用 pom.py migrate 或 ledger2yaml.py 生成"),
-    ("草稿存在", lambda d: any(d.glob("*.md")), "把正文放进目录"),
-    ("citations 来源", lambda d: (d / "citations.csv").exists() or True, "已并入 paper.yaml 即可"),
     ("图目录可追溯", lambda d: not list(d.glob("*.png")) or (d / "figures").exists(), "把图收进 figures/"),
 ]
 
@@ -51,6 +55,12 @@ def main():
         print(f"  [{'OK' if ok else '--'}] {name}" + ("" if ok else f"  -> {advice}"))
 
     pom = d / "paper.yaml"
+    try:
+        pick = find_draft(pom, a.draft)
+    except (ValueError, OSError) as exc:
+        print(f"E: {exc}", file=sys.stderr)
+        return 2
+    print(f"  [OK] 草稿：{pick}" if pick else "  [--] 缺少唯一正文，请指定 --draft")
     if pom.exists():
         code, out = run([str(HERE / "pom.py"), "schema", str(pom)])
         print(f"  schema: exit={code}")
@@ -70,10 +80,6 @@ def main():
     if hard:
         print(f"  {PY} {HERE / 'pom.py'} migrate --ledger 主张账本.md --citations citations.csv --out {pom}")
     else:
-        preferred = ["draft_v3_seu.md", "draft.md", "content.md", "正文.md"]
-        pick = next((d / n for n in preferred if (d / n).exists()), None)
-        if a.draft:
-            pick = a.draft
         print(f"  {PY} {HERE / 'pipeline.py'} {pom}" + (f" --draft {pick}" if pick else ""))
         print(f"  {PY} {HERE / 'bench.py'}")
     print("\n没有拦住的项：仿真参数来源、图是否真由脚本生成、正文断言是否真被文献支持——这些要人看。")

@@ -2,11 +2,12 @@
 """acceptance.py — repo 内一条命令验收 pom 子包。
 
 用法: python pom/scripts/acceptance.py [--json out.json]
-覆盖: 冒烟 / bench / 文档一致性 / doctor / pipeline(good fixture) / migrate(fixture) / schema
+覆盖: 冒烟 / 一致性 / bench / 文档一致性 / doctor / pipeline(good fixture) / migrate(fixture) / schema
 退出码: 0 全 PASS, 1 有 FAIL, 2 环境错误。
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -21,7 +22,8 @@ MIG = ROOT / "fixtures" / "migrate"
 
 
 def run(args):
-    p = subprocess.run([PY, *map(str, args)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.run([PY, *map(str, args)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8"))
     return p.returncode, p.stdout + p.stderr
 
 
@@ -29,41 +31,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default="")
     a = ap.parse_args()
-    tmp = Path(tempfile.mkdtemp(prefix="pom-accept-"))
-    rows, all_ok = [], True
-
-    def case(name, args, expect):
-        code, out = run(args)
-        ok = code == expect
-        rows.append({"name": name, "exit": code, "expect": expect, "pass": ok})
-        return ok, out
-
-    ok, out = case("smoke", [ROOT / "tests" / "run_smoke.py"], 0)
-    all_ok &= ok and bool(re.search(r"\d+ passed", out))
-
-    ok, out = case("bench", [SCRIPTS / "bench.py"], 0)
-    all_ok &= ok and "env_errors=0" in out and "good" in out and "bad" in out
-
-    ok, _ = case("doc_check", [SCRIPTS / "doc_check.py"], 0)
-    all_ok &= ok
-
-    ok, _ = case("doctor(good)", [SCRIPTS / "doctor.py", GOOD], 0)
-    all_ok &= ok
-
-    ok, out = case("pipeline(good)", [SCRIPTS / "pipeline.py", GOOD / "paper.yaml",
-                                      "--draft", GOOD / "draft.md", "--out", tmp, "--no-html"], 0)
-    rep = tmp / "report.md"
-    all_ok &= ok and rep.exists() and "未通过项与修复命令" in rep.read_text(encoding="utf-8")
-    all_ok &= (tmp / "results-candidates.md").exists()
-
-    ok, out = case("migrate(fixture)", [SCRIPTS / "pom.py", "migrate",
-                                        "--ledger", MIG / "主张账本.md", "--citations", MIG / "citations.csv",
-                                        "--draft", MIG / "draft.md", "--out", tmp / "mig" / "paper.yaml",
-                                        "--id", "fixture", "--title", "验收"], 0)
-    all_ok &= ok and "claims=2" in out
-    ok, _ = case("schema(migrated)", [SCRIPTS / "pom.py", "schema", tmp / "mig" / "paper.yaml"], 0)
-    all_ok &= ok
-
+    with tempfile.TemporaryDirectory(prefix="pom-accept-") as tmp:
+        rows = checks(Path(tmp))
+    all_ok = all(row["pass"] for row in rows)
     print(f"{'case':<18}{'exit':>6}{'expect':>8}  result")
     for r in rows:
         print(f"{r['name']:<18}{r['exit']:>6}{r['expect']:>8}  {'PASS' if r['pass'] else 'FAIL'}")
@@ -75,6 +45,42 @@ def main():
         jp.write_text(json.dumps({"pass": all_ok, "cases": rows}, ensure_ascii=False, indent=2),
                       encoding="utf-8", newline="\n")
     return 0 if all_ok else 1
+
+
+def checks(tmp):
+    rows = []
+
+    def case(name, args, validate=None):
+        code, out = run(args)
+        try:
+            ok = code == 0 and (validate is None or bool(validate(out)))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            ok = False
+            out += str(exc)
+        rows.append({"name": name, "exit": code, "expect": 0, "pass": ok})
+        if not ok:
+            print(f"{name} failed exit or output checks: {out[-1200:]}", file=sys.stderr)
+
+    def reports_ok(_):
+        report = json.loads((tmp / "report.json").read_text(encoding="utf-8"))
+        return (report["verdict"] == "PASS" and report["coverage"]["status"] == "COMPLETE"
+                and "未通过项与修复命令" in (tmp / "report.md").read_text(encoding="utf-8")
+                and (tmp / "results-candidates.md").is_file())
+
+    case("smoke", [ROOT / "tests" / "run_smoke.py"], lambda out: re.search(r"\b[1-9]\d* passed", out))
+    case("integrity", [ROOT / "tests" / "test_integrity.py"])
+    case("bench", [SCRIPTS / "bench.py"], lambda out: all(x in out for x in ("env_errors=0", "good", "bad")))
+    case("doc_check", [SCRIPTS / "doc_check.py"])
+    case("doctor(good)", [SCRIPTS / "doctor.py", GOOD])
+    case("pipeline(good)", [SCRIPTS / "pipeline.py", GOOD / "paper.yaml",
+                            "--draft", GOOD / "draft.md", "--out", tmp, "--no-html"], reports_ok)
+    migrated = tmp / "mig" / "paper.yaml"
+    case("migrate(fixture)", [SCRIPTS / "pom.py", "migrate", "--ledger", MIG / "主张账本.md",
+                              "--citations", MIG / "citations.csv", "--draft", MIG / "draft.md",
+                              "--out", migrated, "--id", "fixture", "--title", "验收"],
+         lambda out: "claims=2" in out and migrated.is_file())
+    case("schema(migrated)", [SCRIPTS / "pom.py", "schema", migrated])
+    return rows
 
 
 if __name__ == "__main__":
