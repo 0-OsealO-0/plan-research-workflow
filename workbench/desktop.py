@@ -43,7 +43,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.8.1")
+        win.title("研迹  /  科研工作台  ·  0.8.2")
         # Keep fixed-pixel desktop layouts usable under high Windows scaling.
         scale = float(win.tk.call("tk", "scaling"))
         win.tk.call("tk", "scaling", min(scale, 1.36))

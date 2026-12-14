@@ -351,6 +351,11 @@ def workspace(ui):
     stage.bind("<<ComboboxSelected>>",switch)
     kind.bind("<<ComboboxSelected>>",switch)
     btn(selectors,"材料与画像",materials,"#415776").pack(side="right")
+    def study():
+        import learning
+        save()
+        learning.show(ui,win,project)
+    btn(row,"知识地图 / 每日任务",study,"#087769").pack(side="right")
     btn(row,"导出 Markdown",export,"#415776").pack(side="left")
     btn(row,"导出给先见",bridge,"#415776").pack(side="left",padx=8)
     btn(bottom,"保存并返回项目",close,"#415776").pack(side="left")
