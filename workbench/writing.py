@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import filedialog,messagebox
 from tkinter.scrolledtext import ScrolledText
 
+import delivery
 import manuscript_io as io
 import projects as lab
 
@@ -11,25 +12,44 @@ import projects as lab
 def show(ui,parent,project,data,notes,save):
     from welcome import modal,label,btn,BG
     kind=data["kind"]
-    win=modal(ui,"写作工作台","960x720")
+    win=modal(ui,"写作工作台",f"980x{max(540,min(760,parent.winfo_screenheight()-100))}")
     win.minsize(760,540)
-    label(win,kind+"   /   写作工作台",16,True)
+    label(win,kind+"    /    写作与交付",16,True)
     row=tk.Frame(win,bg=BG)
     row.pack(fill="x",pady=6)
     status=label(win,"用 ## 标记章节，### 标记小节。移动章节时会带上正文和子章节。",fg="#355794")
     bottom=tk.Frame(win,bg=BG)
     bottom.pack(side="bottom",fill="x",pady=5)
+    report=ScrolledText(win,height=7,wrap="word",relief="flat",bg="#e5f3ef",fg="#154d48",padx=10,pady=5)
     left=tk.Frame(win,bg=BG,width=230)
     left.pack(side="left",fill="y",padx=(0,12))
     left.pack_propagate(False)
     label(left,"课程要求  /  可粘贴或导入",10,True)
-    brief=ScrolledText(left,height=6,wrap="word",relief="flat",undo=True)
+    brief=ScrolledText(left,height=4,wrap="word",relief="flat",undo=True)
     brief.pack(fill="x",pady=5)
-    brief.insert("1.0",data.get("briefs",{}).get(kind,""))
+    brief.insert("1.0",data.get("briefs",{}).get(kind,data.get("request","")))
     editor=ScrolledText(win,wrap="word",undo=True,relief="flat",padx=14,pady=10,spacing3=4)
     editor.pack(fill="both",expand=True)
     editor.insert("1.0",notes.get("1.0","end-1c"))
     editor.edit_reset()
+    label(left,"实验比对  ·  每行一个指标",10,True)
+    label(left,"例如  准确率提升=18%",9,fg="#516783")
+    evidence=ScrolledText(left,height=3,wrap="word",relief="flat",undo=True)
+    evidence.pack(fill="x",pady=4)
+    evidence.insert("1.0",data.get("evidence",{}).get(kind,""))
+    def use_run():
+        for path in lab.runs(project):
+            record=lab.read(path)
+            if record.get("state")!="完成" or not record.get("metrics"):
+                continue
+            lines=[f"{k}={v['after']}{v.get('unit') or ''}" for k,v in record["metrics"].items()
+                   if isinstance(v,dict) and "after" in v]
+            if lines:
+                evidence.insert("end","\n# "+path.parent.name+" · 运行后\n"+"\n".join(lines)+"\n")
+                status.configure(text="已追加最近实验的运行后指标。请确认所选记录与稿件属于同一实验。")
+                return
+        status.configure(text="未找到带运行后指标的完成记录。可手动填写，用正文中的指标名称。")
+    btn(left,"追加最近实验指标",use_run,"#415776").pack(fill="x",pady=3)
     label(left,"章节导航",10,True)
     arrows=tk.Frame(left,bg=BG)
     arrows.pack(side="bottom",fill="x")
@@ -40,6 +60,7 @@ def show(ui,parent,project,data,notes,save):
     def persist():
         notes.delete("1.0","end")
         notes.insert("1.0",text())
+        data.setdefault("evidence",{})[kind]=evidence.get("1.0","end-1c")
         data.setdefault("briefs",{})[kind]=brief.get("1.0","end-1c")
         save()
         status.configure(text="已保存到当前文稿。")
@@ -108,11 +129,29 @@ def show(ui,parent,project,data,notes,save):
             status.configure(text="已替换。原稿与要求保存在项目的 draft-backups 目录。")
         preview("导入预览 · "+Path(filename).name,warning+"\n\n"+value,apply)
     def diagnose():
+        persist()
         try:
-            persist()
-            preview("稿件诊断",io.check(text(),brief.get("1.0","end-1c")))
+            result=delivery.review(text(),data["briefs"][kind],data["evidence"][kind],data)
         except ValueError as exc:
-            messagebox.showerror("检查编号",str(exc),parent=win)
+            result="请检查引用编号或数值 · "+str(exc)
+        report.configure(state="normal")
+        report.delete("1.0","end")
+        report.insert("1.0",result)
+        report.configure(state="disabled")
+        report.pack(side="bottom",fill="x",before=editor.frame,pady=4)
+        status.configure(text="检查结果在下方。可继续编辑，修改后请重新检查。")
+    def hide_report(event=None):
+        if report.frame.winfo_manager():
+            report.pack_forget()
+            status.configure(text="可随时重新进行交稿检查。")
+    def changed(event):
+        if event.widget.edit_modified():
+            hide_report()
+            event.widget.edit_modified(False)
+    for field in (editor,brief,evidence):
+        field.bind("<<Modified>>",changed)
+        field.edit_modified(False)
+    btn(bottom,"收起检查",hide_report,"#415776").pack(side="left")
     def cite():
         panel=modal(ui,"登记并插入引用","630x340")
         label(panel,"粘贴已核实的完整书目信息，建议包含 DOI 或来源链接。")
@@ -160,8 +199,8 @@ def show(ui,parent,project,data,notes,save):
         except Exception as exc:
             messagebox.showerror("导出失败",str(exc),parent=win)
     for title,cmd in [("导入稿件",lambda:load(editor)),("导入要求",lambda:load(brief)),
-                      ("插入引用",cite),("诊断稿件",diagnose),("导出 Word",export)]:
-        btn(row,title,cmd).pack(side="left",padx=3)
+                      ("插入引用",cite),("交稿检查",diagnose),("导出 Word",export)]:
+        btn(row,title,cmd,"#087769" if title in ("交稿检查","导出 Word") else "#415776").pack(side="left",padx=3)
     for title,cmd in [("上移",lambda:move(-1)),("下移",lambda:move(1)),("刷新",refresh)]:
         btn(arrows,title,cmd,"#415776").pack(side="left",padx=1)
     btn(bottom,"保存并返回",close).pack(side="right")

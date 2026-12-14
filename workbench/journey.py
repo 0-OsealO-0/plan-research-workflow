@@ -153,7 +153,7 @@ def route(project):
 def outline(data):
     stage = data["stage"]
     if stage == "write":
-        return (data.get("request","") + "\n\n" if data.get("request") else "") + "\n\n".join("## "+name+"\n" for name in KINDS[data["kind"]])
+        return "\n\n".join("## "+name+"\n" for name in KINDS[data["kind"]])
     return "\n\n".join("## "+s+"\n" for s in STAGES[stage][2])
 
 
