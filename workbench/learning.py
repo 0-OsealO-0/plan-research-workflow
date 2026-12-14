@@ -151,6 +151,16 @@ def show(ui, parent, project):
         b.configure(padx=3)
         b.pack(side="left",expand=True,fill="x",padx=2)
         buttons.append(b)
+    def guided_lab():
+        import guided
+        persist()
+        def append(content):
+            notes.insert("end",content)
+            notes.see("end")
+            persist()
+        guided.show(ui,win,state["question"],append)
+    win.start_guided = guided_lab
+    btn(footer,"引导实验",guided_lab,"#087769").pack(side="left",padx=4)
     btn(footer,"每日记录",history,"#415776").pack(side="left")
     btn(footer,"保存并返回",close,"#415776").pack(side="right")
     btn(footer,"保存并继续未完成任务",jump).pack(side="right",padx=8)

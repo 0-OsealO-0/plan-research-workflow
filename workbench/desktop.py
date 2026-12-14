@@ -43,7 +43,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.8.2")
+        win.title("研迹  /  科研工作台  ·  0.8.3")
         # Keep fixed-pixel desktop layouts usable under high Windows scaling.
         scale = float(win.tk.call("tk", "scaling"))
         win.tk.call("tk", "scaling", min(scale, 1.36))
@@ -62,6 +62,7 @@ class Desktop:
         button(nav, "首页   /   开始研究", self.home_page).pack(fill="x", padx=18)
         button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
         button(nav, "一键体验   /   5 组实验", self.tour, "#087769").pack(fill="x", padx=18, pady=8)
+        button(nav, "引导实验   /   先猜再试", self.guided, "#284160").pack(fill="x", padx=18,pady=(0,8))
         button(nav, "试用指南  /  连接检查", self.guide, "#284160").pack(fill="x", padx=18)
         storage = tk.Frame(nav, bg=NAV)
         storage.pack(side="bottom", padx=16, pady=(0, 16), fill="x")
@@ -146,6 +147,20 @@ class Desktop:
             self.status.set("后台任务运行中，请等待结束后退出。")
         elif self.discard():
             self.win.destroy()
+
+    def guided(self):
+        import learning
+        if self.busy:
+            return
+        if self.project is None:
+            project = lab.save(self.root,dict(title="引导实验 · 练习册",
+                question="改变一个条件，观察结果有什么不同？",hypothesis="每次实验前单独记录预测"))
+            self.refresh()
+            self.load(project)
+        elif not self.save():
+            return
+        panel = learning.show(self,self.win,self.project)
+        panel.start_guided()
 
     def tour(self):
         if self.busy or not self.discard():
