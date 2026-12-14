@@ -7,6 +7,8 @@ from tkinter.scrolledtext import ScrolledText
 
 import journey as j
 import inspiration
+import planner
+from datetime import date
 import projects as lab
 
 BG, INK, SUB, BLUE = "#f2f5fa", "#152a46", "#516783", "#345ade"
@@ -263,6 +265,7 @@ class Home:
             if "major" in brief:
                 profile["major"]=brief["major"]
             lab.write(project/"journey.json",dict(stage=key,kind=kind.get(),request=raw,profile=profile,brief=brief,
+                                                 schedule=planner.create(brief,date.today()),
                                                  materials=self.materials,pages=pages))
             w.destroy()
             self.profile={}
@@ -293,13 +296,66 @@ def workspace(ui):
     kind=ttk.Combobox(selectors,state="readonly",values=list(j.KINDS),width=16)
     kind.set(data["kind"])
     kind.pack(side="left",padx=8)
-    flags=[tk.BooleanVar() for _ in range(3)]
+    schedule=planner.initialize(data,date.today())
+    strip=tk.Frame(win,bg="white",padx=8,pady=4)
+    strip.pack(fill="x")
+    day=label(strip,"",11,True,"#087769")
+    flags=[tk.BooleanVar() for _ in range(4)]
     checks=[]
     for flag in flags:
-        box=tk.Checkbutton(win,bg=BG,anchor="w",variable=flag)
+        box=tk.Checkbutton(strip,bg="white",anchor="w",variable=flag,command=lambda:mark())
         box.pack(fill="x")
         checks.append(box)
     hint=label(win,"",fg=BLUE)
+
+    def render():
+        today=date.today()
+        steps,dates,done=planner.plan(data,today)
+        active=next((i for i,v in enumerate(done) if not v),None)
+        for i,((action_text,standard),target) in enumerate(zip(steps,dates)):
+            flags[i].set(done[i])
+            stamp=target.strftime("%m/%d") if target else f"第{i+1}步"
+            if target and target<today and not done[i]:
+                stamp+=" 已过期"
+            checks[i].configure(text=f"{stamp}   {action_text}   ·   {standard}",
+                                fg=SUB if done[i] else BLUE if i==active else INK)
+        now="本阶段已完成" if active is None else "今天先做  ·  "+steps[active][0]
+        end=schedule["end"] or "未设日期"
+        day.configure(text=f"{now}     {sum(done)}/4     ·     目标 {end}")
+
+    def mark():
+        planner.plan(data,date.today())[2][:]=[v.get() for v in flags]
+        render()
+        save()
+
+    def adjust():
+        panel=modal(ui,"调整项目期限","510x275")
+        label(panel,"项目截止日",14,True)
+        label(panel,"原始要求  ·  "+(data.get("brief",{}).get("due") or "未填写"))
+        label(panel,"填写 YYYY-MM-DD，清空可取消。调整会更新所有阶段的日期。",fg=SUB)
+        field=ttk.Entry(panel)
+        field.pack(fill="x",pady=10)
+        field.insert(0,schedule["end"])
+        error=label(panel,"",fg="#973d29")
+        def back():
+            panel.destroy()
+            win.grab_set()
+        def apply():
+            value=field.get().strip()
+            if value:
+                try:
+                    if date.fromisoformat(value).isoformat()!=value:
+                        raise ValueError
+                except ValueError:
+                    error.configure(text="请填写有效日期，例如 "+date.today().isoformat())
+                    return
+            schedule.update(start=date.today().isoformat(),end=value)
+            render()
+            save()
+            back()
+        panel.protocol("WM_DELETE_WINDOW",back)
+        btn(panel,"保存期限",apply).pack(side="right")
+    btn(selectors,"调整期限",adjust,"#087769").pack(side="right",padx=5)
     bottom=tk.Frame(win,bg=BG)
     bottom.pack(side="bottom",fill="x",pady=(9,0))
     row=tk.Frame(win,bg=BG)
@@ -307,20 +363,19 @@ def workspace(ui):
     notes=ScrolledText(win,wrap="word",undo=True,padx=14,pady=10,relief="flat",height=8)
     notes.pack(fill="both",expand=True,pady=6)
     def save():
-        j.save_page(data,notes.get("1.0","end-1c"),[f.get() for f in flags])
+        j.save_page(data,notes.get("1.0","end-1c"),j.page(data)["done"])
         lab.write(project/"journey.json",data)
-        hint.configure(text="已保存到本机 · "+str(sum(f.get() for f in flags))+" / 3 项完成")
+        hint.configure(text="已保存到本机 · "+str(sum(f.get() for f in flags))+" / 4 项完成")
     def activate():
         key=data["stage"]
         kind.configure(state="readonly" if key=="write" else "disabled")
         current=j.page(data)
-        for flag,box,title,v in zip(flags,checks,j.STAGES[key][2],current["done"]):
-            flag.set(v)
-            box.configure(text=title)
+        render()
         notes.delete("1.0","end")
         notes.insert("1.0",current["text"])
         notes.edit_reset()
-        hint.configure(text="按需填写，可直接粘贴已有内容。切换阶段或关闭窗口时保存。")
+        old=[v for v,checked in zip(j.STAGES[key][2],current["done"]) if checked]
+        hint.configure(text="旧版已完成 · "+" / ".join(old)[:70] if old else "勾选即保存。日期按天估算，可调整期限；切换阶段时保留笔记。")
         action.configure(text="导入实验数据" if key=="experiment" else "写作工作台" if key=="write" else "请教导师")
     def switch(_):
         save()

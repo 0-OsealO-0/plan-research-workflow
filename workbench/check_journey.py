@@ -49,6 +49,23 @@ def click(win, name):
 def check(root):
     from inspiration import rank
     import welcome
+    import planner
+    from datetime import date, timedelta
+    start=date(2026,12,28)
+    for raw,offset in [("明晚",1),("只有两周时间",14),("两周后",14),("下周五前",11),("下周",13),
+                       ("2027-01-01",4),("周三",2),("今晚",0),("12月26日",-2)]:
+        assert planner.deadline(j.intake(raw)["due"],start)==start+timedelta(days=offset), raw
+    assert planner.deadline("2月30日",start) is None
+    legacy=dict(stage="write",kind="课程报告",brief={"due":"明天","material":"论文初稿"})
+    steps,dates,done=planner.plan(legacy,start)
+    assert not any(dates) and "草稿" in steps[0][0]
+    legacy["schedule"]=planner.create({"due":"两周后"},start)
+    for code in j.STAGES:
+        legacy["stage"]=code
+        steps,dates,done=planner.plan(legacy,start+timedelta(days=4))
+        assert len(steps)==4 and dates==sorted(dates)
+        assert dates[0]==start and dates[-1]==start+timedelta(days=14)
+
     for sentence, stage, due in json.loads(Path(__file__).with_name("intake_cases.json").read_text("utf8")):
         assert (j.suggest(sentence),j.intake(sentence)["due"]) == (stage,due), sentence
     for stage,(example,_) in welcome.PROMPTS.items():
@@ -106,6 +123,20 @@ def check(root):
     assert j.route(project)["brief"]["due"]=="周五"
     assert j.route(project)["kind"]=="课程报告"
     assert j.route(project)["stage"]=="write"
+    first=next(widgets(panel,tk.Checkbutton))
+    first.invoke()
+    assert j.route(project)["schedule"]["progress"]["课程报告"]==[True,False,False,False]
+    click(panel,"调整期限")
+    popup=win.grab_current()
+    due=next(widgets(popup,ttk.Entry))
+    due.delete(0,"end")
+    due.insert(0,"2027-02-30")
+    click(popup,"保存期限")
+    assert popup.winfo_exists()
+    due.delete(0,"end")
+    due.insert(0,"2027-03-01")
+    click(popup,"保存期限")
+    assert j.route(project)["schedule"]["end"]=="2027-03-01"
     editor=next(widgets(panel,tk.Text))
     editor.insert("end","第一份文本")
     stage,kind=list(widgets(panel,ttk.Combobox))
@@ -114,6 +145,7 @@ def check(root):
         combo.event_generate("<<ComboboxSelected>>")
         win.update()
     choose(kind,1)
+    assert not first.getboolean(first.getvar(first["variable"]))
     assert "附录" in editor.get("1.0","end")
     editor.insert("end","第二份文本")
     for i in range(6):
@@ -121,6 +153,7 @@ def check(root):
     choose(stage,4)
     assert "第二份文本" in editor.get("1.0","end")
     choose(kind,0)
+    assert first.getboolean(first.getvar(first["variable"]))
     assert "第一份文本" in editor.get("1.0","end")
     with patch("welcome.filedialog.asksaveasfilename",return_value=str(root/"稿件.md")):
         click(panel,"导出 Markdown")
