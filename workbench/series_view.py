@@ -1,4 +1,5 @@
 """Render the numerical comparison as an offline report and publication assets."""
+import base64
 import json
 from pathlib import Path
 
@@ -37,7 +38,9 @@ def render(study, record, indices, curves, values, ref):
     samples = list(indices[::max(1, (len(indices)+2499)//2500)]) if curves else []
     if samples and samples[-1] != indices[-1]:
         samples.append(indices[-1])
-    data = dict(record, x=samples, input=[values[i] for i in samples],
+    assets = {ext: base64.b64encode((study / ("figure." + ext)).read_bytes()).decode("ascii")
+              for ext in ("png", "svg")}
+    data = dict(record, assets=assets, state="完成", x=samples, input=[values[i] for i in samples],
                 ref=[ref[i] for i in samples] if ref is not None else None,
                 curves=[[curve[i-indices.start] for i in samples] for curve in curves.values()])
     template = Path(__file__).with_name("lens.html").read_text(encoding="utf-8-sig")

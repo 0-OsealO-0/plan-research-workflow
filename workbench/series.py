@@ -140,10 +140,10 @@ def scripted(folder, data, code, groups):
     return result
 
 
-def run(project, path, expected, name, reference, unit, text, code=None, plan=None):
+def run(project, path, expected, name, reference, unit, text, code=None, plan=None, tour=False):
     folder = project / "runs" / lab.stamp()
     folder.mkdir(parents=True)
-    record = dict(template="series", project=lab.read(project/"project.json"),
+    record = dict(tour=tour, template="series", project=lab.read(project/"project.json"),
                   state="运行中", time=datetime.now().astimezone().isoformat(),
                   python=platform.python_version(), column=name, reference=reference,
                   source=path.name, mentor_plan=plan, sha256=expected, unit=unit, parameters=text)

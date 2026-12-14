@@ -27,6 +27,10 @@ input{accent-color:var(--a);width:100%;margin:7px 0 15px}
 </style>
 <header><div class="logo"><svg width="36" height="36" viewBox="0 0 32 32"><path d="M2 17h6l4-11 6 21 4-15 3 5h5" fill="none" stroke="white" stroke-width="2.8" stroke-linejoin="round"/></svg>研迹 <small>LAB　 /　 实验工作台</small></div><button id="theme">切换深色</button></header>
 <main><div class="key" id="meta"></div><h1 id="title"></h1><p class="sub" id="question"></p>
+<details hidden id="intro" class="hero" open><summary style="cursor:pointer;font-weight:600">首次体验　/　看懂两种指标</summary>
+<p>① 在「组间比较」切换 RMSE 与输出标准差，分别找出最小值对应的窗宽。为什么两项指标可能指向不同的选择？</p>
+<p>② 点击组别查看波形，沿「证据路径」核对参数。③ 到「参数与导出」下载 PNG。关闭此页后，双击桌面端的实验记录再次打开。</p>
+<details><summary style="cursor:pointer">需要提示？</summary>RMSE 衡量输出与参考波形的距离，输出标准差描述输出自身的起伏。判断重建是否准确，需要参考波形。</details></details>
 <nav><button class="on">实验分析</button><button>证据路径</button><button>参数与导出</button></nav>
 <div id="analysis"><div class="grid"><article><div class="row"><h2 id="plotTitle"></h2><small id="sample"></small></div>
 <canvas aria-label="可交互实验图"></canvas><div id="read"></div><input id="point" aria-label="查看样本" type="range" min="0">
@@ -39,9 +43,17 @@ input{accent-color:var(--a);width:100%;margin:7px 0 15px}
 <div id="trace" hidden><article><div class="row"><h2>从输入到指标</h2><select id="group" aria-label="选择参数组"></select></div><div class="flow" id="flow"></div>
 <p id="caution" class="hero"></p><div id="design"></div><hr><h3>复现记录</h3><p id="files"></p></article></div>
 <div id="export" hidden><article><div class="row"><h2>参数与原始精度</h2><div class="tools"><a href="figure.png" download>PNG</a><a href="figure.svg" download>SVG</a><a href="results.json" download>实验 JSON</a></div></div>
-<div class="scroll"><table></table></div><small>导出图表保留完整组别，下载时请将报告与同目录文件一起保存。</small></article></div></main>
+<div class="scroll"><table></table></div><small>导出图表保留完整组别，本页已内嵌导出文件。</small></article></div></main>
 <script>
 const d=__SERIES__, $=s=>document.querySelector(s),set=(s,t)=>$(s).textContent=t;
+$('#intro').hidden=!d.tour;
+const {assets,x,input,ref,curves,...snapshot}=d;
+for(const a of document.querySelectorAll('a[download]')){
+ const file=a.getAttribute('href'), ext=file.split('.').pop();
+ a.download=file;
+ a.href=ext==='json'?URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:'application/json'})):
+ 'data:image/'+(ext==='png'?'png':'svg+xml')+';base64,'+assets[ext];
+}
 function add(p,k,t){const n=document.createElement(k);n.textContent=t;p.append(n);return n}
 const keys=Object.keys(d.metrics[0]), wave=!!d.curves.length, count=d.groups.length;
 let k=keys.includes('RMSE')?'RMSE':keys[0],g=0;

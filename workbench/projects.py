@@ -12,7 +12,6 @@ from uuid import uuid4
 from build import HERE, bundle, read
 
 ROOT = Path.home() / "Documents" / "ResearchLab" / "projects"
-RELAY = Path.home() / ".codex/skills/dsh-collaborator/scripts/relay.py"
 DEFAULT = dict(title="滑动平均的降噪代价", question="平均窗越长，重建波形就越准确吗？",
                hypothesis="保留 80 Hz 分量时，5 点窗比 11 点窗的重建误差更低。")
 
@@ -117,24 +116,26 @@ def brief(run):
         accept="中文 250 字以内，说明一条有数字依据的结论、一条局限、一个可检验的后续实验。")
 
 
-def review(run, spec, relay=RELAY):
-    if not relay.is_file():
-        raise FileNotFoundError("未安装 dsh-collaborator。仍可离线查看实验。")
+def review(run, spec):
+    import dsh_local
     folder = run.parent / "reviews" / stamp()
     folder.mkdir(parents=True)
-    task = folder / "task.json"
-    write(task, spec)
-    proc = command([relay, task, "--desktop-auth"], folder, 270)
-    if proc.returncode:
-        raise RuntimeError("DSH 调用失败，检查桌面登录和 Node。\n" + (proc.stderr or proc.stdout)[-400:])
-    first = proc.stdout.splitlines()[0]
-    if not first.startswith("job "):
-        raise ValueError("未收到协作任务目录")
-    job = Path(first[4:])
-    metrics = read(job / "metrics.json")
-    answer = (job / "answer.txt").read_text(encoding="utf-8-sig").strip()
-    if metrics["exit"] != 0 or not answer or len(answer) > 64000:
-        raise ValueError("DSH 返回空白、超长或不完整内容")
+    write(folder / "task.json", spec)
+    response = dsh_local.ask(spec)
     result = folder / "response.json"
-    write(result, dict(answer=answer, metrics=metrics))
+    write(result, response)
     return result
+
+
+def record(path):
+    try:
+        data = read(path)
+        if not isinstance(data, dict) or not isinstance(data.get("state"), str):
+            raise ValueError("缺少运行状态")
+        if data.get("template") == "series" and not isinstance(data.get("groups", []), list):
+            raise ValueError("参数组损坏")
+        if data["state"] == "完成" and not (path.parent/"study/workbench.html").is_file():
+            return dict(data, state="报告缺失", error="请从个人备份恢复或重新运行实验。")
+        return data
+    except (OSError, ValueError) as exc:
+        return dict(state="记录异常", error="记录无法读取，请从备份恢复。"+str(exc))

@@ -4,7 +4,10 @@ import queue
 import threading
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
+from pathlib import Path
+
+import archive_project
 from tkinter.scrolledtext import ScrolledText
 
 import projects as lab
@@ -39,7 +42,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.5")
+        win.title("研迹  /  科研工作台  ·  0.6")
         win.geometry("1120x790")
         win.minsize(830, 650)
         win.configure(bg=BG)
@@ -52,13 +55,18 @@ class Desktop:
                  font=("Microsoft YaHei UI", 18, "bold")).pack(pady=25)
         button(nav, "＋  新建项目", self.new).pack(fill="x", padx=18)
         button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
-        tk.Label(nav, text="本地项目", bg=NAV, fg="#a2b9df").pack(anchor="w", padx=20, pady=(18,0))
         button(nav, "一键体验   /   5 组实验", self.tour, "#087769").pack(fill="x", padx=18, pady=8)
+        button(nav, "试用指南  /  连接检查", self.guide, "#284160").pack(fill="x", padx=18)
+        storage = tk.Frame(nav, bg=NAV)
+        storage.pack(side="bottom", padx=16, pady=(0, 16), fill="x")
+        button(storage, "备份", self.backup, "#284160").pack(side="left", expand=True, fill="x")
+        button(storage, "恢复", self.restore, "#284160").pack(side="right", expand=True, fill="x", padx=(6, 0))
+        tk.Label(nav, text="本地项目", bg=NAV, fg="#a2b9df").pack(anchor="w", padx=20, pady=(18,0))
         self.list = tk.Listbox(nav, bg=NAV, fg="#dce8ff", selectbackground="#33517c",
                                highlightthickness=0, relief="flat", exportselection=False)
-        self.list.pack(fill="both", expand=True, padx=18, pady=18)
+        button(nav, "打开项目目录", self.folder, "#284160").pack(side="bottom", fill="x", padx=18, pady=8)
+        self.list.pack(fill="both", expand=True, padx=18, pady=8)
         self.list.bind("<<ListboxSelect>>", self.select)
-        button(nav, "打开项目目录", self.folder, "#284160").pack(fill="x", padx=18, pady=18)
         main = tk.Frame(win, bg=BG)
         main.pack(fill="both", expand=True, padx=25, pady=18)
         self.status = tk.StringVar()
@@ -141,17 +149,52 @@ class Desktop:
         self.load(project)
         data = lab.HERE / "signal.csv"
         self.submit("体验实验", lambda: series.run(project, data, series.digest(data.read_bytes()),
-                    "observed", "clean", "V", "1,3,5,7,11"))
+                    "observed", "clean", "V", "1,3,5,7,11", tour=True))
 
     def progress(self):
         if self.busy:
             return
-        n = sum(lab.read(p)["state"] == "完成" for p in self.items)
+        n = sum(lab.record(p)["state"] == "完成" for p in self.items)
         plans = len(list((self.project / "plans").glob("*/plan.json"))) if self.project else 0
         reviews = sum(len(list(p.parent.glob("reviews/*/response.json"))) for p in self.items)
         hint = ("一键体验，或先填写研究问题" if not self.project else
                 "制定方案或导入数据" if not n else "对比结果与假设" if not reviews else "核对审查建议")
         self.step.set(f"方案 {plans}　 /　 已完成实验 {n}　 /　 审查 {reviews}　　 下一步　{hint}")
+
+    def guide(self):
+        import dsh_local
+        panel = textview(self.win, "首次试用  /  约 15 分钟\n\n"
+                 "1   选「一键体验」，用合成数据比较五种窗宽。无需注册或联网。\n\n"
+                 "2   在右侧切换 RMSE 和输出标准差。分别记下最小值和对应窗宽。"
+                 "两项排序相同吗？你会依据哪个指标评价波形重建？\n\n"
+                 "3   在「证据路径」检查数据来源，进入「参数与导出」下载 PNG 并打开。\n\n"
+                 "4   关闭报告，在实验历史里双击刚才的记录，核对原参数。\n\n"
+                 "备份与恢复  /  备份含原始表格、实验脚本和模型问答，请妥善保管。"
+                 "恢复只创建副本，不会覆盖已有项目。\n\n"
+                 "可选 AI  /  " + dsh_local.status() +
+                 "。如需导师，请安装 Windows 版 DeepSeek Harness 和 Node.js，在 DSH 中确认模型可用。"
+                 "发送前请核对预览。")
+
+        panel.title("研迹  /  试用指南与连接检查")
+
+    def backup(self):
+        if self.busy or not self.project:
+            self.status.set("请先保存项目并等待后台任务完成。")
+            return
+        if self.fields_now() != self.original and not self.save():
+            return
+        project = self.project
+        dest = filedialog.asksaveasfilename(title="备份包含原始数据及问答，请使用新文件名",
+                                             defaultextension=".zip", initialfile="ResearchLab-"+lab.stamp()+".zip")
+        if dest:
+            self.submit("备份", lambda: archive_project.backup(project, Path(dest)))
+
+    def restore(self):
+        if self.busy or not self.discard():
+            return
+        path = filedialog.askopenfilename(filetypes=[("研迹备份", "*.zip")])
+        if path and messagebox.askyesno("创建独立副本", "仅恢复自己信任的备份。报告可能包含可执行内容。继续？", default="no"):
+            self.submit("恢复", lambda: archive_project.restore(self.root, Path(path)))
 
     def example(self):
         if not any(self.fields_now().values()) or messagebox.askyesno("填入示例", "替换编辑框中的文字？保存后才会更新项目。"):
@@ -181,7 +224,11 @@ class Desktop:
         self.paths = []
         for file in sorted(self.root.glob("*/project.json"), reverse=True):
             try:
-                self.list.insert("end", lab.read(file)["title"])
+                meta = lab.read(file)
+                if not all(isinstance(meta[k], str) for k in lab.DEFAULT):
+                    continue
+                prefix = "副本 · " if (file.parent / ".restored").exists() else ""
+                self.list.insert("end", prefix + meta["title"])
                 self.paths.append(file.parent)
             except (OSError, ValueError, KeyError, TypeError):
                 continue
@@ -214,9 +261,9 @@ class Desktop:
         self.table.delete(*self.table.get_children())
         self.items = lab.runs(self.project) if self.project else []
         for i, path in enumerate(self.items):
-            r = lab.read(path)
+            r = lab.record(path)
             n = len(list(path.parent.glob("reviews/*/response.json")))
-            date, time = path.parent.name.split("-")[:2]
+            date, time = (path.parent.name+"-").split("-")[:2]
             self.table.insert("", "end", iid=str(i), values=(
                 f"{date[:4]}-{date[4:6]}-{date[6:]}  {time[:2]}:{time[2:4]}:{time[4:6]}",
                 r["state"], self.summary(r), n))
@@ -251,7 +298,7 @@ class Desktop:
 
     def open_run(self):
         path = self.chosen()
-        if path and lab.read(path)["state"] == "完成":
+        if path and lab.record(path)["state"] == "完成":
             webbrowser.open((path.parent / "study/workbench.html").resolve().as_uri())
         elif path:
             self.details()
@@ -259,7 +306,7 @@ class Desktop:
     def details(self):
         path = self.chosen()
         if path:
-            textview(self.win, json.dumps(lab.read(path), ensure_ascii=False, indent=2))
+            textview(self.win, json.dumps(lab.record(path), ensure_ascii=False, indent=2))
 
     def submit(self, name, fn):
         if self.busy:
@@ -296,6 +343,13 @@ class Desktop:
             self.status.set(name + ("失败" if error else "完成"))
             if error:
                 messagebox.showerror(name, error)
+            elif name == "备份":
+                messagebox.showinfo("已校验备份", str(result))
+            elif name == "恢复":
+                self.refresh()
+                if self.fields_now() == self.original:
+                    self.load(result)
+                self.status.set("已恢复为独立副本，原项目保留。")
             elif name == "导师问答":
                 import discussion
                 discussion.show(self, button, *result)
@@ -312,7 +366,7 @@ class Desktop:
         path = self.chosen()
         if not path or self.busy:
             return
-        if lab.read(path)["state"] != "完成":
+        if lab.record(path)["state"] != "完成":
             self.details()
             return
         spec = lab.brief(path)

@@ -46,6 +46,7 @@ def build(out):
             if src.suffix in (".py", ".html", ".md", ".csv", ".ps1", ".png"):
                 copy(src, out/part/src.name)
     copy(HERE.parent/"LICENSE", out/"LICENSE")
+    copy(HERE/"trial.txt", out/"从这里开始.txt")
     launcher = out/"Launcher.cs"
     launcher.write_text(r'''using System;
 using System.IO;

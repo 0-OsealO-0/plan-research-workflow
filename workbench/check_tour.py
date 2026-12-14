@@ -22,6 +22,12 @@ def check(root):
             time.sleep(.05)
         opened.assert_called_once()
     run = ui.chosen()
+    import archive_project
+    zip_path = archive_project.backup(ui.project, root/"tour.zip")
+    ui.load(archive_project.restore(root, zip_path))
+    restored = ui.chosen()
+    assert lab.record(restored)["groups"] == lab.read(run)["groups"]
+    assert (restored.parent/"study/workbench.html").read_bytes() == (run.parent/"study/workbench.html").read_bytes()
     assert len(lab.read(run)["metrics"]) == 5
     assert "已完成实验 1" in ui.step.get()
     fields = ui.fields_now()
