@@ -1,6 +1,7 @@
 """Project mentor: preview, generate, review, and hand off numeric parameters."""
 import json
 import tkinter as tk
+from navigation import Page
 from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
 
@@ -12,18 +13,15 @@ import series_dialog
 def show(ui, button, selected=None):
     project = selected.parents[2] if selected else ui.project
     fields = lab.read(project / "project.json")
-    win = tk.Toplevel(ui.win)
-    win.title("研迹   /   科研导师")
-    win.geometry("870x660")
-    win.minsize(710, 510)
-    win.configure(bg="#f2f5fa")
-    header = tk.Frame(win, bg="#122139", padx=20, pady=14)
+    win = Page(ui.win,"研迹   /   科研导师")
+    win.configure(bg="#f6f5f2")
+    header = tk.Frame(win, bg="#23252c", padx=20, pady=14)
     header.pack(fill="x")
-    tk.Label(header, text="科研导师   /   " + fields["title"], fg="white", bg="#122139",
+    tk.Label(header, text="科研导师   /   " + fields["title"], fg="white", bg="#23252c",
              font=("Microsoft YaHei UI", 14, "bold")).pack(anchor="w")
     tk.Label(header, text="学习路线    →    实验设计    →    人工复核    →    参数实验",
-             fg="#c2d6ff", bg="#122139").pack(anchor="w")
-    controls = tk.Frame(win, bg="#f2f5fa")
+             fg="#ede1d3", bg="#23252c").pack(anchor="w")
+    controls = tk.Frame(win, bg="#f6f5f2")
     controls.pack(fill="x", padx=18, pady=12)
     level = ttk.Combobox(controls, state="readonly", values=mentor.LEVELS, width=23)
     level.current(0)
@@ -32,10 +30,10 @@ def show(ui, button, selected=None):
     choices = ttk.Combobox(controls, state="readonly", width=29,
                            values=["本地起步指南"] + [p.parent.name for p in history])
     choices.pack(side="left", padx=10)
-    bottom = tk.Frame(win, bg="#f2f5fa")
+    bottom = tk.Frame(win, bg="#f6f5f2")
     bottom.pack(side="bottom", fill="x", padx=18, pady=13)
     note = tk.StringVar()
-    tk.Label(bottom, textvariable=note, bg="#f2f5fa", fg="#395372", wraplength=360,
+    tk.Label(bottom, textvariable=note, bg="#f6f5f2", fg="#395372", wraplength=360,
              justify="left").pack(side="left")
     body = ScrolledText(win, relief="flat", wrap="word", padx=22, pady=15, spacing3=6,
                         fg="#182942", font=("Microsoft YaHei UI", 11))
@@ -62,7 +60,7 @@ def show(ui, button, selected=None):
         win.destroy()
         discussion.show(ui, button, project, fields, selected_level, plan)
 
-    button(bottom, "向导师提问", ask, "#087769").pack(side="right", padx=5)
+    button(bottom, "向导师提问", ask, "#89482f").pack(side="right", padx=5)
     use = button(bottom, "审阅并填入窗宽", apply)
     use.pack(side="right")
 

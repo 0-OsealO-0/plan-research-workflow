@@ -63,7 +63,7 @@ def quote_note(answer, excerpt):
 
 def show(ui, parent, data, save):
     from welcome import modal, label, btn, BG, BLUE, SUB
-    w=modal(ui,"随身导师",f"820x{max(560,min(730,parent.winfo_screenheight()-100))}")
+    w=modal(ui,"随身导师")
     action, standard=current(data)
     label(w,action+"  ·  "+standard,12,True,BLUE)
     tabs=tk.Frame(w,bg=BG)
@@ -95,7 +95,7 @@ def show(ui, parent, data, save):
         mode=name
         store.configure(state="normal")
         for key,b in buttons.items():
-            b.configure(bg=BLUE if key==mode else "#415776")
+            b.configure(bg=BLUE if key==mode else "#464954")
         extra.pack_forget()
         if mode==MODES[2]:
             extra.pack(fill="x",before=status)
@@ -128,7 +128,7 @@ def show(ui, parent, data, save):
         except ValueError as exc:
             status.configure(text=str(exc))
             return
-        panel=modal(ui,"核对发送内容","730x495")
+        panel=modal(ui,"核对发送内容")
         label(panel,"DSH 可能调用远程模型。请去除隐私和未授权材料，调用可能消耗额度。",fg=SUB)
         view=ScrolledText(panel,wrap="word",height=12)
         view.insert("1.0",json.dumps(spec,ensure_ascii=False,indent=2))
@@ -137,7 +137,7 @@ def show(ui, parent, data, save):
         def back():
             panel.destroy()
             w.grab_set()
-        panel.protocol("WM_DELETE_WINDOW",back)
+        panel.back = back
         def send():
             back()
             for b in controls:
@@ -168,15 +168,15 @@ def show(ui, parent, data, save):
                     status.configure(text=text)
             Thread(target=run,daemon=True).start()
             poll()
-        btn(panel,"取消",back,"#415776").pack(side="left")
+        btn(panel,"取消",back,"#464954").pack(side="left")
         btn(panel,"确认发送至 DSH",send).pack(side="right")
 
     for name in MODES:
         buttons[name]=btn(tabs,name,lambda name=name:select(name))
         buttons[name].pack(side="left",padx=3)
-    store=btn(footer,"保存到导师笔记",archive,"#087769")
+    store=btn(footer,"保存到导师笔记",archive,"#89482f")
     store.pack(side="left")
-    records=btn(footer,"查看笔记",history,"#415776")
+    records=btn(footer,"查看笔记",history,"#464954")
     records.pack(side="left",padx=6)
     ask=btn(footer,"预览发送内容",preview)
     ask.pack(side="right")
@@ -184,5 +184,5 @@ def show(ui, parent, data, save):
     def close():
         w.destroy()
         parent.grab_set()
-    w.protocol("WM_DELETE_WINDOW",close)
+    w.back = close
     select(mode)

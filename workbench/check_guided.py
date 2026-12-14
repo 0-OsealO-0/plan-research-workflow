@@ -16,12 +16,12 @@ def check(root):
     assert "保本 9 件" in guided.calculate(guided.PRICE,10)[0]
     assert "0.16910" in guided.calculate(guided.SIGNAL,5)[0]
     win=tk.Tk()
-    win.withdraw()
     ui=desktop.Desktop(win,root)
     for i,key in enumerate(guided.LESSONS):
         ui.guided()
         win.update()
         lab=win.grab_current()
+        assert lab.previous is None and lab.winfo_toplevel()==win
         case=next(widgets(lab,ttk.Combobox))
         case.current(i)
         case.event_generate("<<ComboboxSelected>>")
@@ -36,7 +36,9 @@ def check(root):
         param.current(1)
         click(lab,"运行本组")
         click(lab,"保存到学习笔记")
-        click(win.grab_current(),"保存并返回")
+        assert win.grab_current() is None
+        if i==0:
+            assert ui.home.frame.winfo_ismapped()
         state=projects.read(ui.project/"learning.json")
         assert key in state["tasks"][0]["note"]
         assert state["tasks"][0]["note"].count("观察样例")==i+1

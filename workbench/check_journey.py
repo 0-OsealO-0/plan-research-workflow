@@ -129,6 +129,7 @@ def check(root):
     click(win.grab_current(),"确认并打开工作区")
     panel=win.grab_current()
     project=ui.project
+    assert panel.winfo_toplevel()==win and not any(isinstance(x,tk.Toplevel) for x in win.winfo_children())
     assert j.route(project)["brief"]["due"]=="周五"
     assert j.route(project)["kind"]=="课程报告"
     assert j.route(project)["stage"]=="write"

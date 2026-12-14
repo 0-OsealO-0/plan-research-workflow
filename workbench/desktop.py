@@ -12,23 +12,22 @@ from tkinter.scrolledtext import ScrolledText
 
 import projects as lab
 import welcome
+from navigation import Page
 
-NAV = "#103d3a"
-BLUE = "#096b5b"
-INK = "#173c37"
-BG = "#f6f7f3"
+NAV = "#23252c"
+BLUE = "#91492f"
+INK = "#292932"
+BG = "#f6f5f2"
 
 
 def button(parent, label, action, color=BLUE):
     return tk.Button(parent, text=label, command=action, relief="flat", cursor="hand2",
-                     bg=color, fg="white", activebackground="#0a564b", activeforeground="white",
+                     bg=color, fg="white", activebackground="#723822", activeforeground="white",
                      padx=14, pady=6, font=("Microsoft YaHei UI", 10))
 
 
 def textview(parent, text):
-    panel = tk.Toplevel(parent)
-    panel.title("研迹  /  审查记录")
-    panel.geometry("680x510")
+    panel = Page(parent,"审查记录")
     view = ScrolledText(panel, wrap="word", padx=20, pady=18, font=("Microsoft YaHei UI", 11))
     view.pack(fill="both", expand=True)
     view.insert("1.0", text)
@@ -43,7 +42,15 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  1.0 RC1")
+        icon=tk.PhotoImage(width=32,height=32)
+        icon.put(NAV,to=(0,0,32,32))
+        for offset in range(11):
+            rise=offset//3
+            icon.put("#f5ede0",to=(4+offset,6+rise,5+offset,23+rise))
+            icon.put("#e3b288",to=(17+offset,9-rise,18+offset,16-rise))
+            icon.put("#f5ede0",to=(17+offset,18-rise,18+offset,26-rise))
+        win.iconphoto(True,icon)
+        win.title("研迹  /  科研工作台  ·  1.0 RC1.1")
         # Keep fixed-pixel desktop layouts usable under high Windows scaling.
         scale = float(win.tk.call("tk", "scaling"))
         win.tk.call("tk", "scaling", min(scale, 1.36))
@@ -59,14 +66,15 @@ class Desktop:
         nav.pack_propagate(False)
         brand=tk.Canvas(nav,width=202,height=94,bg=NAV,highlightthickness=0)
         brand.pack()
-        for x,y in [(34,41),(44,50),(54,41)]:
-            brand.create_oval(x-12,y-12,x+12,y+12,outline="#9fe6c7",width=2)
-        brand.create_oval(41,37,47,43,fill="#f4c582",outline="")
-        brand.create_text(78,36,text="研迹",anchor="w",fill="white",font=("Microsoft YaHei UI",17,"bold"))
-        brand.create_text(80,58,text="Y A N J I",anchor="w",fill="#9ecdc0",font=("Segoe UI",9))
+        # Two folded leaves and a descending cut.
+        brand.create_polygon(23,30,40,36,40,64,23,57,fill="#f5ede0")
+        brand.create_polygon(44,36,62,28,62,41,44,49,fill="#e3b288")
+        brand.create_polygon(44,53,62,45,62,56,44,64,fill="#f5ede0")
+        brand.create_text(77,39,text="研迹",anchor="w",fill="#faf7f1",font=("Microsoft YaHei UI",16,"bold"))
+        brand.create_text(79,60,text="Y A N J I",anchor="w",fill="#d7c4af",font=("Segoe UI",9))
         def nav_link(title,action):
             b=button(nav,title,action,NAV)
-            b.configure(anchor="w",activebackground="#245850",fg="#e2f2ea")
+            b.configure(anchor="w",activebackground="#393b44",fg="#e7e6e7")
             b.pack(fill="x",padx=14,pady=1)
             return b
         self.home_link=nav_link("首页    /    开始研究",self.home_page)
@@ -76,12 +84,12 @@ class Desktop:
         nav_link("使用指南与连接",self.guide)
         storage = tk.Frame(nav, bg=NAV)
         storage.pack(side="bottom", padx=16, pady=(0, 16), fill="x")
-        button(storage, "备份", self.backup, "#20514b").pack(side="left", expand=True, fill="x")
-        button(storage, "恢复", self.restore, "#20514b").pack(side="right", expand=True, fill="x", padx=(6, 0))
-        tk.Label(nav, text="本地项目", bg=NAV, fg="#98cbbd").pack(anchor="w", padx=20, pady=(18,0))
-        self.list = tk.Listbox(nav, bg=NAV, fg="#e2f2ea", selectbackground="#286057",
+        button(storage, "备份", self.backup, "#32353d").pack(side="left", expand=True, fill="x")
+        button(storage, "恢复", self.restore, "#32353d").pack(side="right", expand=True, fill="x", padx=(6, 0))
+        tk.Label(nav, text="本地项目", bg=NAV, fg="#c7ad96").pack(anchor="w", padx=20, pady=(18,0))
+        self.list = tk.Listbox(nav, bg=NAV, fg="#e7e6e7", selectbackground="#484852",
                                highlightthickness=0, relief="flat", exportselection=False)
-        button(nav, "打开项目目录", self.folder, "#20514b").pack(side="bottom", fill="x", padx=18, pady=8)
+        button(nav, "打开项目目录", self.folder, "#32353d").pack(side="bottom", fill="x", padx=18, pady=8)
         self.list.pack(fill="both", expand=True, padx=18, pady=8)
         self.list.bind("<<ListboxSelect>>", self.select)
         self.main = main = tk.Frame(win, bg=BG)
@@ -92,9 +100,9 @@ class Desktop:
         head.pack(fill="x")
         tk.Label(head, text="研究项目", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 17, "bold")).pack(side="left")
-        button(head, "研究路线 / 写作", self.roadmap, "#087769").pack(side="right", padx=6)
+        button(head, "研究路线 / 写作", self.roadmap, "#89482f").pack(side="right", padx=6)
         button(head, "保存项目", self.save).pack(side="right")
-        button(head, "填入示例", self.example, "#415776").pack(side="right", padx=10)
+        button(head, "填入示例", self.example, "#464954").pack(side="right", padx=10)
         self.fields = {}
         self.step = tk.StringVar(value="01    定义课题     /     02    设计方案     /     03    运行与复核")
         tk.Label(main, textvariable=self.step, anchor="w", bg="#e5ecff", fg="#274bad",
@@ -110,7 +118,7 @@ class Desktop:
         tk.Label(bar, text="实验历史", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 13, "bold")).pack(side="left")
         button(bar, "＋ 自定义实验", self.custom).pack(side="right")
-        button(bar, "降噪示例", self.run, "#415776").pack(side="right", padx=8)
+        button(bar, "降噪示例", self.run, "#464954").pack(side="right", padx=8)
         tk.Label(main, text="导入 CSV / Excel，批量对比参数。双击已完成的记录查看实验图表。",
                  fg="#536482", bg=BG, anchor="w").pack(fill="x")
         actions = tk.Frame(main, bg=BG)
@@ -153,6 +161,10 @@ class Desktop:
         return self.fields_now() == self.original or messagebox.askyesno("未保存", "放弃尚未保存的修改？")
 
     def close(self):
+        page=getattr(self.win,"current_page",None)
+        if page is not None:
+            page.back()
+            return
         if self.busy:
             self.status.set("后台任务运行中，请等待结束后退出。")
         elif self.discard():
@@ -160,8 +172,10 @@ class Desktop:
 
     def guided(self):
         import learning
+        import guided
         if self.busy:
             return
+        from_home=bool(self.home.frame.winfo_manager())
         if self.project is None:
             project = lab.save(self.root,dict(title="引导实验 · 练习册",
                 question="改变一个条件，观察结果有什么不同？",hypothesis="每次实验前单独记录预测"))
@@ -169,8 +183,16 @@ class Desktop:
             self.load(project)
         elif not self.save():
             return
-        panel = learning.show(self,self.win,self.project)
-        panel.start_guided()
+        project=self.project
+        question=lab.read(project/"project.json")["question"]
+        state=learning.open_plan(project,question)
+        index=learning.current(state)
+        def append(content):
+            item=state["tasks"][index]
+            learning.save(project,state,index,item["note"]+content,item["done"])
+        if from_home:
+            self.home.show()
+        guided.show(self,self.win,state["question"],append)
 
     def tour(self):
         if self.busy or not self.discard():
@@ -209,7 +231,7 @@ class Desktop:
                  "。如需导师，请安装 Windows 版 DeepSeek Harness 和 Node.js，在 DSH 中确认模型可用。"
                  "发送前请核对预览。")
 
-        panel.title("研迹  /  试用指南与连接检查")
+        panel.caption.configure(text="试用指南与连接检查")
 
     def backup(self):
         if self.busy or not self.project:
@@ -435,12 +457,12 @@ class Desktop:
         panel = textview(self.win, "将提交运行时的问题、假设、参数与汇总结果。请检查是否含敏感数据。"
                         "DSH 可能使用远程模型。以下为任务全文。\n\n" +
                         json.dumps(spec, ensure_ascii=False, indent=2))
-        panel.title("发送前预览")
+        panel.caption.configure(text="发送前预览")
         panel.grab_set()
         def send():
             panel.destroy()
             self.submit("DSH 审查", lambda: lab.review(path, spec))
-        button(panel, "确认发送至 DSH", send).pack(side="bottom", pady=8, before=panel.winfo_children()[0])
+        button(panel, "确认发送至 DSH", send).pack(side="bottom", pady=8, before=panel.winfo_children()[1])
 
     def responses(self):
         path = self.chosen()

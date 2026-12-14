@@ -12,8 +12,7 @@ import projects as lab
 def show(ui,parent,project,data,notes,save):
     from welcome import modal,label,btn,BG
     kind=data["kind"]
-    win=modal(ui,"写作工作台",f"980x{max(540,min(760,parent.winfo_screenheight()-100))}")
-    win.minsize(760,540)
+    win=modal(ui,"写作工作台")
     label(win,kind+"    /    写作与交付",16,True)
     row=tk.Frame(win,bg=BG)
     row.pack(fill="x",pady=6)
@@ -49,7 +48,7 @@ def show(ui,parent,project,data,notes,save):
                 status.configure(text="已追加最近实验的运行后指标。请确认所选记录与稿件属于同一实验。")
                 return
         status.configure(text="未找到带运行后指标的完成记录。可手动填写，用正文中的指标名称。")
-    btn(left,"追加最近实验指标",use_run,"#415776").pack(fill="x",pady=3)
+    btn(left,"追加最近实验指标",use_run,"#464954").pack(fill="x",pady=3)
     label(left,"章节导航",10,True)
     arrows=tk.Frame(left,bg=BG)
     arrows.pack(side="bottom",fill="x")
@@ -97,11 +96,11 @@ def show(ui,parent,project,data,notes,save):
             replace(editor,new)
             persist()
     def preview(title,content,apply=None):
-        pane=modal(ui,title,"760x560")
+        pane=modal(ui,title)
         def back():
             pane.destroy()
             win.grab_set()
-        pane.protocol("WM_DELETE_WINDOW",back)
+        pane.back = back
         if apply:
             def confirm():
                 apply()
@@ -151,9 +150,9 @@ def show(ui,parent,project,data,notes,save):
     for field in (editor,brief,evidence):
         field.bind("<<Modified>>",changed)
         field.edit_modified(False)
-    btn(bottom,"收起检查",hide_report,"#415776").pack(side="left")
+    btn(bottom,"收起检查",hide_report,"#464954").pack(side="left")
     def cite():
-        panel=modal(ui,"登记并插入引用","630x340")
+        panel=modal(ui,"登记并插入引用")
         label(panel,"粘贴已核实的完整书目信息，建议包含 DOI 或来源链接。")
         ref=ScrolledText(panel,wrap="word",height=6)
         ref.pack(fill="x",pady=12)
@@ -181,7 +180,7 @@ def show(ui,parent,project,data,notes,save):
             refresh()
             persist()
             back()
-        panel.protocol("WM_DELETE_WINDOW",back)
+        panel.back = back
         btn(panel,"在正文光标处插入编号并追加条目",insert).pack()
     def export():
         persist()
@@ -200,12 +199,12 @@ def show(ui,parent,project,data,notes,save):
             messagebox.showerror("导出失败",str(exc),parent=win)
     for title,cmd in [("导入稿件",lambda:load(editor)),("导入要求",lambda:load(brief)),
                       ("插入引用",cite),("交稿检查",diagnose),("导出 Word",export)]:
-        btn(row,title,cmd,"#087769" if title in ("交稿检查","导出 Word") else "#415776").pack(side="left",padx=3)
+        btn(row,title,cmd,"#89482f" if title in ("交稿检查","导出 Word") else "#464954").pack(side="left",padx=3)
     for title,cmd in [("上移",lambda:move(-1)),("下移",lambda:move(1)),("刷新",refresh)]:
-        btn(arrows,title,cmd,"#415776").pack(side="left",padx=1)
+        btn(arrows,title,cmd,"#464954").pack(side="left",padx=1)
     btn(bottom,"保存并返回",close).pack(side="right")
-    btn(bottom,"保存",persist,"#415776").pack(side="right",padx=6)
-    win.protocol("WM_DELETE_WINDOW",close)
+    btn(bottom,"保存",persist,"#464954").pack(side="right",padx=6)
+    win.back = close
     editor.bind("<KeyRelease>",refresh)
     outline.bind("<<ListboxSelect>>",jump)
     refresh()

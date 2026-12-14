@@ -25,7 +25,6 @@ def check(folder):
     note="这条未验证的推测需要进一步研究"
     assert "AI 建议" in delivery.review(note,"","",{"coach_notes":[{"text":"【AI 建议 · 待核实】\n"+note}]})
     root=tk.Tk()
-    root.withdraw()
     ui=desktop.Desktop(root,folder)
     request="两周后交课程论文，不少于100字。至少1篇文献。必须包含：方法、结果、结论。"
     ui.home.input.insert("1.0",request)

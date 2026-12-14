@@ -42,7 +42,6 @@ def check(root):
     project=lab.save(root,lab.DEFAULT)
     lab.write(project/"journey.json",dict(stage="write",kind="课程报告",pages={},materials=[]))
     win=tk.Tk()
-    win.withdraw()
     ui=desktop.Desktop(win,root)
     ui.load(project)
     panel=ui.roadmap()

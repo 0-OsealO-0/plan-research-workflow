@@ -31,7 +31,6 @@ def check(root):
     assert state["journal"][str(day)]["0"]["note"]=="晚间记录"
     assert state["journal"][str(later)]["0"]["note"]=="补充"
     win=tk.Tk()
-    win.withdraw()
     ui=desktop.Desktop(win,root)
     ui.load(project)
     ui.roadmap()

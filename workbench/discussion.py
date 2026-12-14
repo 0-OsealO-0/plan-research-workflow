@@ -1,6 +1,7 @@
 """Previewed follow-ups attached to one saved version of a project."""
 import json
 import tkinter as tk
+from navigation import Page
 from tkinter.scrolledtext import ScrolledText
 
 import projects as lab
@@ -32,12 +33,10 @@ def send(project, fields, question, spec):
 
 
 def show(ui, button, project, fields, level, plan=None):
-    window = tk.Toplevel(ui.win)
-    window.title("研迹  /  导师问答")
-    window.geometry("780x660")
+    window = Page(ui.win,"研迹  /  导师问答")
     window.grab_set()
     header = tk.Label(window, text=fields["title"] + "   /   " + level, anchor="w",
-                      bg="#122139", fg="white", padx=22, pady=16)
+                      bg="#23252c", fg="white", padx=22, pady=16)
     header.pack(fill="x")
     bottom = tk.Frame(window, padx=14, pady=12)
     bottom.pack(side="bottom", fill="x")
@@ -48,7 +47,7 @@ def show(ui, button, project, fields, level, plan=None):
     transcript = ScrolledText(window, relief="flat", wrap="word", padx=20, pady=14, spacing3=8)
     transcript.pack(fill="both", expand=True)
     transcript.tag_configure("you", foreground="#335ae4")
-    transcript.tag_configure("mentor", foreground="#087769")
+    transcript.tag_configure("mentor", foreground="#89482f")
     transcript.insert("end", "研究问题\n"+fields["question"]+"\n\n")
     for turn in history(project, fields):
         transcript.insert("end", "我　"+turn["question"]+"\n", "you")
@@ -62,12 +61,11 @@ def show(ui, button, project, fields, level, plan=None):
             status.set("请等待当前任务结束，并输入 1 到 900 字的问题。")
             return
         spec = task(project, fields, level, question, plan)
-        dialog = tk.Toplevel(window)
-        dialog.title("检查发送内容 · 可能使用远程模型")
-        dialog.geometry("680x540")
+        dialog = Page(ui.win,"检查发送内容 · 可能使用远程模型")
         dialog.grab_set()
 
         def submit():
+            dialog.destroy()
             window.destroy()
             def work():
                 send(project, fields, question, spec)
@@ -79,7 +77,7 @@ def show(ui, button, project, fields, level, plan=None):
         view.pack(fill="both", expand=True)
         view.insert("end", json.dumps(spec, ensure_ascii=False, indent=2))
         view.configure(state="disabled")
-        dialog.protocol("WM_DELETE_WINDOW", lambda: (dialog.destroy(), window.grab_set()))
+        dialog.back = lambda: (dialog.destroy(), window.grab_set())
 
     button(bottom, "预览问题", preview).pack(side="right")
     entry.focus_set()

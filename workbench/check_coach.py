@@ -15,7 +15,6 @@ def check(folder):
     assert "未逐字匹配" in coach.quote_note("依据“矛盾”","这是测试")
     assert "未识别" in coach.quote_note("测试","测试")
     root=tk.Tk()
-    root.withdraw()
     ui=desktop.Desktop(root,folder)
     ui.home.input.insert("1.0","我想写课程论文")
     ui.home.suggest()

@@ -89,8 +89,7 @@ def suggested(question):
 
 def show(ui, parent, question, on_finish):
     from welcome import modal, label, btn, BG, BLUE
-    win = modal(ui, "引导实验", "820x670")
-    win.minsize(720, 570)
+    win = modal(ui,"引导实验")
     top = tk.Frame(win, bg=BG)
     top.pack(fill="x")
     pick = ttk.Combobox(top, state="readonly", values=list(LESSONS), width=28)
@@ -101,8 +100,9 @@ def show(ui, parent, question, on_finish):
     body.pack(fill="both", expand=True)
     def close():
         win.destroy()
-        parent.grab_set()
-    win.protocol("WM_DELETE_WINDOW",close)
+        if parent is not ui.win:
+            parent.grab_set()
+    win.back = close
 
     def start(event=None):
         for w in body.winfo_children():
@@ -128,6 +128,7 @@ def show(ui, parent, question, on_finish):
         records={}
         graph=tk.Canvas(body,height=132,bg="white",highlightthickness=0)
         graph.pack(fill="x",pady=6)
+        graph.create_text(20,64,text="运行第一组后，这里会显示结果。",fill="#686772",anchor="w")
         result=para("")
         detail=para("")
         label(body,"03　"+reflection,10,True,BLUE)
@@ -148,7 +149,7 @@ def show(ui, parent, question, on_finish):
             graph.delete("all")
             width=graph.winfo_width()-24
             if key==SIGNAL:
-                for line,color in zip(values,(BLUE,"#06826a")):
+                for line,color in zip(values,("#315eb1","#06826a")):
                     graph.create_line(*[p for i,v in enumerate(line) for p in
                                       (12+i*width/(len(line)-1),66-v*29)],fill=color,width=2)
             else:
@@ -156,7 +157,7 @@ def show(ui, parent, question, on_finish):
                     y=36+55*i
                     graph.create_text(12,y,text=name,anchor="w")
                     right=98+(width-130)*n/limit
-                    graph.create_rectangle(98,y-10,right,y+10,fill=(BLUE,"#087769")[i],outline="")
+                    graph.create_rectangle(98,y-10,right,y+10,fill=("#315eb1","#06826a")[i],outline="")
                     graph.create_text(right+8,y,text=str(n),anchor="w")
             first=next(iter(records.values()))
             result.configure(text=first+("\n"+summary if first!=summary else ""))
@@ -171,7 +172,7 @@ def show(ui, parent, question, on_finish):
             close()
         btn(bar,"运行本组",run).pack(side="left",padx=8)
         btn(footer,"保存到学习笔记",finish).pack(side="right")
-        btn(footer,"返回",close,"#415776").pack(side="left")
+
     pick.bind("<<ComboboxSelected>>",start)
     start()
     return win

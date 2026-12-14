@@ -1,5 +1,6 @@
 """Configure a data-driven study without executing anything on file selection."""
 import tkinter as tk
+from navigation import Page
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -8,10 +9,8 @@ import series
 
 def show(ui, button, windows=None, plan=None):
     project = ui.project
-    panel = tk.Toplevel(ui.win)
-    panel.title("研迹  /  自定义实验")
-    panel.geometry("720x620")
-    panel.configure(bg="#f2f5fa")
+    panel = Page(ui.win,"研迹  /  自定义实验")
+    panel.configure(bg="#f6f5f2")
     panel.grab_set()
     source, script, info = tk.StringVar(), tk.StringVar(), tk.StringVar()
     data = {}

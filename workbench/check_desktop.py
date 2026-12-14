@@ -11,7 +11,6 @@ import projects as lab
 
 def check(root):
     window = tk.Tk()
-    window.withdraw()
     ui = desktop.Desktop(window, root)
     ui.example()
     ui.fields["title"].insert("end", " · 验收")

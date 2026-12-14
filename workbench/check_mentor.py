@@ -31,7 +31,6 @@ def check(root):
     lab.write(folder / "context.json", dict(fields=lab.DEFAULT, level=mentor.LEVELS[0]))
     lab.write(folder / "plan.json", sample)
     win = tk.Tk()
-    win.withdraw()
     ui = desktop.Desktop(win, root)
     ui.load(project)
     window = ui.mentor()
