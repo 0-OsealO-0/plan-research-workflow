@@ -9,7 +9,7 @@ import os
 
 HERE = Path(__file__).resolve().parent
 PACKAGES = ("PyYAML matplotlib numpy openpyxl et-xmlfile fonttools kiwisolver contourpy "
-            "cycler pillow packaging pyparsing python-dateutil six").split()
+            "cycler pillow packaging pyparsing python-dateutil six python-docx lxml typing_extensions").split()
 
 
 def copy(src, dest):

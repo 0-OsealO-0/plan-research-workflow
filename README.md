@@ -9,7 +9,7 @@ produce, and which machine check gates it.
 
 ---
 
-## 研迹 V0.8.3 · 科研工作台
+## 研迹 V0.9 · 科研工作台
 
 从探索、构思、调研、实验、写作或成果整理中任选入口。支持分阶段保存草稿、导入先见画像和导出成果摘要。[交换接口说明](workbench/bridge.md)
 

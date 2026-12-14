@@ -267,7 +267,7 @@ def workspace(ui):
         notes.insert("1.0",current["text"])
         notes.edit_reset()
         hint.configure(text="按需填写，可直接粘贴已有内容。切换阶段或关闭窗口时保存。")
-        action.configure(text="导入实验数据" if key=="experiment" else "请教导师")
+        action.configure(text="导入实验数据" if key=="experiment" else "写作工作台" if key=="write" else "请教导师")
     def switch(_):
         save()
         data.update(stage=list(j.STAGES)[stage.current()],kind=kind.get())
@@ -277,6 +277,11 @@ def workspace(ui):
         save()
         win.destroy()
     def act():
+        if data["stage"]=="write":
+            import writing
+            save()
+            writing.show(ui,win,project,data,notes,save)
+            return
         close()
         ui.custom() if data["stage"]=="experiment" else ui.mentor()
     def export():
