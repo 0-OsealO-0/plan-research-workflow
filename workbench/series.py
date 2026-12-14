@@ -140,16 +140,22 @@ def scripted(folder, data, code, groups):
     return result
 
 
-def run(project, path, expected, name, reference, unit, text, code=None):
+def run(project, path, expected, name, reference, unit, text, code=None, plan=None):
     folder = project / "runs" / lab.stamp()
     folder.mkdir(parents=True)
     record = dict(template="series", project=lab.read(project/"project.json"),
                   state="运行中", time=datetime.now().astimezone().isoformat(),
                   python=platform.python_version(), column=name, reference=reference,
-                  source=path.name, sha256=expected, unit=unit, parameters=text)
+                  source=path.name, mentor_plan=plan, sha256=expected, unit=unit, parameters=text)
     target = folder / "run.json"
     lab.write(target, record)
     try:
+        if plan and code is None:
+            import mentor
+            origin = project / "plans" / plan
+            if lab.read(origin / "context.json")["fields"] != record["project"]:
+                raise ValueError("研究问题已变化，请重新确认实验方案")
+            record["design"] = mentor.validate(lab.read(origin / "plan.json"))
         raw, names, rows = load(path)
         if digest(raw) != expected:
             raise ValueError("数据已改变，请重新选择文件")

@@ -9,7 +9,9 @@ produce, and which machine check gates it.
 
 ---
 
-## 试用科研工作台
+## 研迹 V0.4 · 科研工作台
+
+科研导师支持按基础生成学习路线、核对对照和评价指标，并在人工审阅后填入实验窗宽。
 
 [研迹 · 离线工作台](workbench/README.md) 将实验快照、主张、图表位置和论文检查记录放在同一页。Windows 双击 `workbench/desktop.cmd` 导入 CSV / XLSX、对比多组实验、导出科研图表并发起 DSH 审查。单次运行降噪示例可用 `workbench/demo.cmd`。
 

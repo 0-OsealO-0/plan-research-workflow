@@ -63,6 +63,15 @@ def render(study, record, indices, curves, values, ref):
         cells = "".join(f'<td>{result[k]["value"]:.9g}</td>' for k in results[0])
         rows += f'<tr><th>{label}</th><td>{param(group)}</td>{cells}</tr>'
     columns = "".join(f'<th>{safe(k)} ({safe(m["unit"] or "1")})</th>' for k,m in results[0].items())
+    design = record.get("design")
+    plan_box = ""
+    if design:
+        plan_box = f"""<article style="margin-bottom:18px"><small>科研导师　/　实验设计建议</small>
+<h3>对照与固定变量</h3><p>{safe(design['control'])}</p>
+<h3>指标与判断标准</h3><p>{safe(design['metric'])}</p>
+<details><summary>核对建议与实际执行</summary><p>原建议窗宽 {safe(design['windows'])}</p>
+<p>实际窗宽 {safe([g['window'] for g in groups])}</p><p>局限　{safe(design['limit'])}</p></details>
+</article>"""
     html = f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>研迹 · 多组实验</title><style>
@@ -77,13 +86,13 @@ table{{width:100%;text-align:left;border-collapse:collapse;white-space:nowrap}}t
 i{{position:absolute;height:100%;border-radius:3px}}span{{text-align:right;font-variant-numeric:tabular-nums}}
 h1,h3,p{{margin:6px 0;overflow-wrap:anywhere}}</style>
 <header>研迹　/　参数实验　 ·　{len(groups)} 组　/　{record['rows']} 行<h1>{safe(p['title'])}</h1>{safe(p['question'])}</header>
-<main><article><small>研究假设</small><p>{safe(p['hypothesis'])}</p>
+<main>{plan_box}<article><small>研究假设</small><p>{safe(p['hypothesis'])}</p>
 <p>来源　{safe(record['source'])}　·　观测列 {safe(record['column'])}　·　参考列 {safe(record['reference'] or '未选择')}</p>
 <img src="figure.png" alt="实验曲线或首项指标柱状图"><p>{notes}</p>
 <a href="figure.png" download>PNG 图</a><a href="figure.svg" download>SVG 矢量图</a><a href="results.json" download>完整记录</a></article>
 <section>{chart}</section><article><h3>参数与结果</h3>各指标独立缩放，中心线表示零。<div style="overflow:auto">
 <table><tr><th>组别</th><th>参数</th>{columns}</tr>{rows}</table></div>
-<details><summary>复现信息</summary><p>{safe(record['time'])} · Python {safe(record['python'])}</p>
+<p>方案来源　{safe(record.get('mentor_plan') or '手动配置')}</p><details><summary>复现信息</summary><p>{safe(record['time'])} · Python {safe(record['python'])}</p>
 数据 SHA-256　{safe(record['sha256'])}<p>脚本　{safe(record.get('script_sha256','内置居中滑动平均'))}</p></details>
 </article></main></html>"""
     (study / "workbench.html").write_text(html, encoding="utf-8")

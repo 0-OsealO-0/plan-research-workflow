@@ -39,8 +39,8 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.3")
-        win.geometry("1050x725")
+        win.title("研迹  /  科研工作台  ·  0.4")
+        win.geometry("1120x790")
         win.minsize(830, 650)
         win.configure(bg=BG)
         win.option_add("*Font", "{Microsoft YaHei UI} 10")
@@ -51,6 +51,8 @@ class Desktop:
         tk.Label(nav, text="研迹   /   LAB", bg=NAV, fg="white",
                  font=("Microsoft YaHei UI", 18, "bold")).pack(pady=25)
         button(nav, "＋  新建项目", self.new).pack(fill="x", padx=18)
+        button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
+        tk.Label(nav, text="本地项目", bg=NAV, fg="#a2b9df").pack(anchor="w", padx=20, pady=(18,0))
         self.list = tk.Listbox(nav, bg=NAV, fg="#dce8ff", selectbackground="#33517c",
                                highlightthickness=0, relief="flat", exportselection=False)
         self.list.pack(fill="both", expand=True, padx=18, pady=18)
@@ -67,6 +69,9 @@ class Desktop:
         button(head, "保存项目", self.save).pack(side="right")
         button(head, "填入示例", self.example, "#415776").pack(side="right", padx=10)
         self.fields = {}
+        self.step = tk.StringVar(value="01    定义课题     /     02    设计方案     /     03    运行与复核")
+        tk.Label(main, textvariable=self.step, anchor="w", bg="#e5ecff", fg="#274bad",
+                 padx=12, pady=7).pack(fill="x", pady=(10, 0))
         for key, label in zip(lab.DEFAULT, ["项目标题", "研究问题", "可检验的假设"]):
             tk.Label(main, text=label, bg=BG, fg=INK).pack(anchor="w", pady=(7, 2))
             editor = tk.Text(main, height=1 if key == "title" else 2, wrap="word",
@@ -173,6 +178,8 @@ class Desktop:
         except (ValueError, OSError) as exc:
             messagebox.showerror("保存失败", str(exc))
             return False
+        if any(x != x.strip() for x in self.fields_now().values()):
+            self.fill(lab.read(self.project / "project.json"))
         self.original = self.fields_now()
         self.refresh()
         self.status.set("项目已保存，历史实验保持原有版本。")
@@ -196,6 +203,11 @@ class Desktop:
         if r.get("template") == "series":
             return f'{len(r.get("groups", []))} 组参数'
         return "降噪示例"
+
+    def mentor(self):
+        if self.save():
+            import mentor_dialog
+            return mentor_dialog.show(self, button)
 
     def custom(self):
         if not self.busy and self.save():
@@ -228,6 +240,7 @@ class Desktop:
             self.status.set("已有任务在运行，请稍候。")
             return
         self.busy = True
+        self.step.set("●    " + name + "进行中    /    完成后自动更新记录")
         self.status.set(name + "中…")
         def worker():
             try:
@@ -253,9 +266,13 @@ class Desktop:
                 item = str(self.items.index(focus))
                 self.table.selection_set(item)
                 self.table.see(item)
+            self.step.set("01    定义课题     /     02    设计方案     /     03    运行与复核")
             self.status.set(name + ("失败" if error else "完成"))
             if error:
                 messagebox.showerror(name, error)
+            elif name == "科研导师":
+                import mentor_dialog
+                mentor_dialog.show(self, button, result)
             elif name == "DSH 审查":
                 self.show_reviews([result])
         self.win.after(150, self.poll)

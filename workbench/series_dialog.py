@@ -6,7 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 import series
 
 
-def show(ui, button):
+def show(ui, button, windows=None, plan=None):
     project = ui.project
     panel = tk.Toplevel(ui.win)
     panel.title("研迹  /  自定义实验")
@@ -44,6 +44,9 @@ def show(ui, button):
         info.set("首行预览　" + "   ".join(f"{k}: {v}" for k,v in zip(cols, rows[0]))[:70])
 
     def mode(path=None):
+        nonlocal plan
+        if path is not None:
+            plan = None
         data["path_script"] = path
         script.set(str(path) if path else "内置 · 居中滑动平均")
         parameters.delete("1.0", "end")
@@ -76,8 +79,9 @@ def show(ui, button):
         except Exception as e:
             messagebox.showerror("检查配置", str(e), parent=panel)
             return
+        origin = plan if code is None else None
         panel.destroy()
-        ui.submit("多组实验", lambda: series.run(project, path, data["sha"], name, ref, symbol, text, code))
+        ui.submit("多组实验", lambda: series.run(project, path, data["sha"], name, ref, symbol, text, code, origin))
 
     label("01    数据表　 /　 UTF-8 CSV 或 XLSX 第一张表，首行为列名")
     frame = line()
@@ -104,3 +108,7 @@ def show(ui, button):
     tk.Label(main, textvariable=hint, bg="white", anchor="w").pack(fill="x", pady=5)
     button(main, "运行并生成对比图", start).pack(anchor="e", pady=6)
     mode()
+    if windows:
+        parameters.delete("1.0", "end")
+        parameters.insert("1.0", ", ".join(map(str, windows)))
+        hint.set("导师建议已填入，可修改。采样率和参考列请自行核实。")
