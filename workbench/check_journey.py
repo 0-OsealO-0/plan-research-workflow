@@ -103,6 +103,21 @@ def check(root):
         ui.home.import_profile()
         click(win.grab_current(), "使用所选字段")
     assert ui.home.profile == dict(major="ee", grade="大一", hours="4-6",direction="comm")
+    ui.home.materials=["a.txt","b.txt"]
+    ui.home.summary()
+    click(ui.home.frame,"核对关联")
+    page=win.grab_current()
+    next(widgets(page,tk.Listbox)).selection_set("end")
+    click(page,"确认移除所选关联")
+    assert ui.home.materials==["a.txt"] and ui.home.profile["grade"]=="大一"
+    ui.home.input.insert("1.0","字"*2001)
+    ui.home.suggest()
+    assert win.grab_current() is None and len(ui.home.text())==2001
+    ui.home.input.delete("1.0","end")
+    ui.home.example("先想想")
+    ui.home.suggest()
+    click(win.grab_current(),"‹  返回")
+    assert ui.home.text()=="先想想" and not ui.paths
     win.deiconify()
     win.geometry("830x650")
     win.update()
@@ -119,10 +134,11 @@ def check(root):
     ui.home.suggest()
     dialog=win.grab_current()
     win.update()
-    major,due,length,material=[e for e in widgets(dialog,ttk.Entry) if type(e) is ttk.Entry]
+    major,due,length,material,title_input=[e for e in widgets(dialog,ttk.Entry) if type(e) is ttk.Entry]
     assert (major.get(),due.get(),length.get())==("电子信息","两周后","三千字")
     due.delete(0,"end")
     due.insert(0,"周五")
+    title_input.insert(0,"课堂作业")
     next(widgets(dialog,tk.Text)).insert("end","，我有笔记")
     win.update()
     assert due.get()=="周五" and material.get()=="笔记"
@@ -130,6 +146,7 @@ def check(root):
     panel=win.grab_current()
     project=ui.project
     assert panel.winfo_toplevel()==win and not any(isinstance(x,tk.Toplevel) for x in win.winfo_children())
+    assert lab.read(project/"project.json")["title"]=="课堂作业"
     assert j.route(project)["brief"]["due"]=="周五"
     assert j.route(project)["kind"]=="课程报告"
     assert j.route(project)["stage"]=="write"

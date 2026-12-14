@@ -47,7 +47,7 @@ def show(ui, button, project, fields, level, plan=None):
     transcript = ScrolledText(window, relief="flat", wrap="word", padx=20, pady=14, spacing3=8)
     transcript.pack(fill="both", expand=True)
     transcript.tag_configure("you", foreground="#335ae4")
-    transcript.tag_configure("mentor", foreground="#89482f")
+    transcript.tag_configure("mentor", foreground="#284a65")
     transcript.insert("end", "研究问题\n"+fields["question"]+"\n\n")
     for turn in history(project, fields):
         transcript.insert("end", "我　"+turn["question"]+"\n", "you")

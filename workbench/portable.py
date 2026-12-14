@@ -74,7 +74,7 @@ class Launcher {
     }
 }''', encoding="ascii")
     compiler = Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    subprocess.run([compiler, "/nologo", "/target:winexe", "/out:ResearchLab.exe",
+    subprocess.run([compiler, "/nologo", "/target:winexe", "/win32icon:"+str(HERE/"yanji.ico"), "/out:ResearchLab.exe",
                     "/reference:System.Windows.Forms.dll", "Launcher.cs"], cwd=out, check=True)
     print(out)
 

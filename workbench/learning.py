@@ -95,7 +95,7 @@ def show(ui, parent, project):
         w = tk.Label(body, bg="white", fg=color, anchor="w", justify="left", wraplength=640)
         w.pack(fill="x", pady=3)
         return w
-    concept, test, answer, task, output = [line(c) for c in ("#192941",BLUE,"#89482f","#192941","#425779")]
+    concept, test, answer, task, output = [line(c) for c in ("#192941",BLUE,"#284a65","#192941","#425779")]
     reveal = btn(body, "查看参考答案", lambda:answer.configure(text=state["tasks"][selected]["node"][3]))
     reveal.pack(anchor="w")
     row = tk.Frame(win, bg=BG)
@@ -114,7 +114,7 @@ def show(ui, parent, project):
         for n,b in enumerate(buttons):
             x = state["tasks"][n]
             b.configure(text=("✓ " if x["done"] else f"{n+1}  ")+x["node"][0],
-                        bg=BLUE if n==i else "#89482f" if x["done"] else "#464954")
+                        bg=BLUE if n==i else "#284a65" if x["done"] else "#455c70")
         info.configure(text=f"第 {i+1} 天   /   建议日期 {item['due']}    ·    完成 {count}/5    ·    可提前或顺延")
         title, definition, quiz, _, action, deliver = item["node"]
         concept.configure(text=title+"　"+definition)
@@ -160,9 +160,9 @@ def show(ui, parent, project):
             persist()
         guided.show(ui,win,state["question"],append)
     win.start_guided = guided_lab
-    btn(footer,"引导实验",guided_lab,"#89482f").pack(side="left",padx=4)
-    btn(footer,"每日记录",history,"#464954").pack(side="left")
-    btn(footer,"保存并返回",close,"#464954").pack(side="right")
+    btn(footer,"引导实验",guided_lab,"#284a65").pack(side="left",padx=4)
+    btn(footer,"每日记录",history,"#455c70").pack(side="left")
+    btn(footer,"保存并返回",close,"#455c70").pack(side="right")
     btn(footer,"保存并继续未完成任务",jump).pack(side="right",padx=8)
     win.back = close
     persist_initial = project / "learning.json"

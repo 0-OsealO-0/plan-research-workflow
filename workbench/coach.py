@@ -95,7 +95,7 @@ def show(ui, parent, data, save):
         mode=name
         store.configure(state="normal")
         for key,b in buttons.items():
-            b.configure(bg=BLUE if key==mode else "#464954")
+            b.configure(bg=BLUE if key==mode else "#455c70")
         extra.pack_forget()
         if mode==MODES[2]:
             extra.pack(fill="x",before=status)
@@ -168,15 +168,15 @@ def show(ui, parent, data, save):
                     status.configure(text=text)
             Thread(target=run,daemon=True).start()
             poll()
-        btn(panel,"取消",back,"#464954").pack(side="left")
+        btn(panel,"取消",back,"#455c70").pack(side="left")
         btn(panel,"确认发送至 DSH",send).pack(side="right")
 
     for name in MODES:
         buttons[name]=btn(tabs,name,lambda name=name:select(name))
         buttons[name].pack(side="left",padx=3)
-    store=btn(footer,"保存到导师笔记",archive,"#89482f")
+    store=btn(footer,"保存到导师笔记",archive,"#284a65")
     store.pack(side="left")
-    records=btn(footer,"查看笔记",history,"#464954")
+    records=btn(footer,"查看笔记",history,"#455c70")
     records.pack(side="left",padx=6)
     ask=btn(footer,"预览发送内容",preview)
     ask.pack(side="right")

@@ -39,7 +39,7 @@ def show(ui,parent,project,data,notes,save):
     def use_run():
         for path in lab.runs(project):
             record=lab.read(path)
-            if record.get("state")!="完成" or not record.get("metrics"):
+            if record.get("state")!="完成" or not isinstance(record.get("metrics"),dict):
                 continue
             lines=[f"{k}={v['after']}{v.get('unit') or ''}" for k,v in record["metrics"].items()
                    if isinstance(v,dict) and "after" in v]
@@ -48,7 +48,7 @@ def show(ui,parent,project,data,notes,save):
                 status.configure(text="已追加最近实验的运行后指标。请确认所选记录与稿件属于同一实验。")
                 return
         status.configure(text="未找到带运行后指标的完成记录。可手动填写，用正文中的指标名称。")
-    btn(left,"追加最近实验指标",use_run,"#464954").pack(fill="x",pady=3)
+    btn(left,"追加最近实验指标",use_run,"#455c70").pack(fill="x",pady=3)
     label(left,"章节导航",10,True)
     arrows=tk.Frame(left,bg=BG)
     arrows.pack(side="bottom",fill="x")
@@ -150,7 +150,7 @@ def show(ui,parent,project,data,notes,save):
     for field in (editor,brief,evidence):
         field.bind("<<Modified>>",changed)
         field.edit_modified(False)
-    btn(bottom,"收起检查",hide_report,"#464954").pack(side="left")
+    btn(bottom,"收起检查",hide_report,"#455c70").pack(side="left")
     def cite():
         panel=modal(ui,"登记并插入引用")
         label(panel,"粘贴已核实的完整书目信息，建议包含 DOI 或来源链接。")
@@ -199,11 +199,11 @@ def show(ui,parent,project,data,notes,save):
             messagebox.showerror("导出失败",str(exc),parent=win)
     for title,cmd in [("导入稿件",lambda:load(editor)),("导入要求",lambda:load(brief)),
                       ("插入引用",cite),("交稿检查",diagnose),("导出 Word",export)]:
-        btn(row,title,cmd,"#89482f" if title in ("交稿检查","导出 Word") else "#464954").pack(side="left",padx=3)
+        btn(row,title,cmd,"#284a65" if title in ("交稿检查","导出 Word") else "#455c70").pack(side="left",padx=3)
     for title,cmd in [("上移",lambda:move(-1)),("下移",lambda:move(1)),("刷新",refresh)]:
-        btn(arrows,title,cmd,"#464954").pack(side="left",padx=1)
+        btn(arrows,title,cmd,"#455c70").pack(side="left",padx=1)
     btn(bottom,"保存并返回",close).pack(side="right")
-    btn(bottom,"保存",persist,"#464954").pack(side="right",padx=6)
+    btn(bottom,"保存",persist,"#455c70").pack(side="right",padx=6)
     win.back = close
     editor.bind("<KeyRelease>",refresh)
     outline.bind("<<ListboxSelect>>",jump)

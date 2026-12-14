@@ -35,6 +35,9 @@ def check(folder):
     path=project/"runs"/"synthetic"/"run.json"
     path.parent.mkdir(parents=True)
     lab.write(path,dict(state="完成",metrics={"平均耗时":dict(after=12,unit="ms")}))
+    other=project/"runs"/"z-series"/"run.json"
+    other.parent.mkdir(parents=True)
+    lab.write(other,dict(state="完成",metrics=[{"RMSE":{"value":0.1,"unit":"V"}}]))
     click(panel,"写作工作台")
     desk=root.grab_current()
     report,brief,evidence,editor=list(widgets(desk,tk.Text))

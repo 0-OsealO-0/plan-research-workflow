@@ -10,7 +10,7 @@ import series
 def show(ui, button, windows=None, plan=None):
     project = ui.project
     panel = Page(ui.win,"研迹  /  自定义实验")
-    panel.configure(bg="#f6f5f2")
+    panel.configure(bg="#fafaf8")
     panel.grab_set()
     source, script, info = tk.StringVar(), tk.StringVar(), tk.StringVar()
     data = {}

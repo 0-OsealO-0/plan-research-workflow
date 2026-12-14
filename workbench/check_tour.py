@@ -12,7 +12,6 @@ import projects as lab
 
 def check(root):
     win = tk.Tk()
-    win.withdraw()
     ui = desktop.Desktop(win, root)
     with patch.object(desktop.webbrowser, "open") as opened:
         ui.tour()
@@ -20,7 +19,13 @@ def check(root):
         while ui.busy and time.monotonic()<stop:
             win.update()
             time.sleep(.05)
+        opened.assert_not_called()
+        from check_journey import click
+        page=win.grab_current()
+        assert page.winfo_toplevel()==win
+        click(page,"在浏览器打开完整图表 ↗")
         opened.assert_called_once()
+        click(page,"‹  返回")
     run = ui.chosen()
     import archive_project
     zip_path = archive_project.backup(ui.project, root/"tour.zip")

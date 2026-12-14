@@ -14,15 +14,15 @@ import projects as lab
 import welcome
 from navigation import Page
 
-NAV = "#23252c"
-BLUE = "#91492f"
-INK = "#292932"
-BG = "#f6f5f2"
+NAV = "#eeefec"
+BLUE = "#203c56"
+INK = "#182d43"
+BG = "#fafaf8"
 
 
 def button(parent, label, action, color=BLUE):
     return tk.Button(parent, text=label, command=action, relief="flat", cursor="hand2",
-                     bg=color, fg="white", activebackground="#723822", activeforeground="white",
+                     bg=color, fg="white", activebackground="#365a77", activeforeground="white",
                      padx=14, pady=6, font=("Microsoft YaHei UI", 10))
 
 
@@ -42,15 +42,9 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        icon=tk.PhotoImage(width=32,height=32)
-        icon.put(NAV,to=(0,0,32,32))
-        for offset in range(11):
-            rise=offset//3
-            icon.put("#f5ede0",to=(4+offset,6+rise,5+offset,23+rise))
-            icon.put("#e3b288",to=(17+offset,9-rise,18+offset,16-rise))
-            icon.put("#f5ede0",to=(17+offset,18-rise,18+offset,26-rise))
-        win.iconphoto(True,icon)
-        win.title("研迹  /  科研工作台  ·  1.0 RC1.1")
+        self.icon=tk.PhotoImage(file=str(Path(__file__).with_name("yanji.png")))
+        win.iconphoto(True,self.icon)
+        win.title("研迹  /  科研工作台  ·  1.0 RC2")
         # Keep fixed-pixel desktop layouts usable under high Windows scaling.
         scale = float(win.tk.call("tk", "scaling"))
         win.tk.call("tk", "scaling", min(scale, 1.36))
@@ -66,30 +60,31 @@ class Desktop:
         nav.pack_propagate(False)
         brand=tk.Canvas(nav,width=202,height=94,bg=NAV,highlightthickness=0)
         brand.pack()
-        # Two folded leaves and a descending cut.
-        brand.create_polygon(23,30,40,36,40,64,23,57,fill="#f5ede0")
-        brand.create_polygon(44,36,62,28,62,41,44,49,fill="#e3b288")
-        brand.create_polygon(44,53,62,45,62,56,44,64,fill="#f5ede0")
-        brand.create_text(77,39,text="研迹",anchor="w",fill="#faf7f1",font=("Microsoft YaHei UI",16,"bold"))
-        brand.create_text(79,60,text="Y A N J I",anchor="w",fill="#d7c4af",font=("Segoe UI",9))
+        brand.create_image(43,46,image=self.icon)
+        brand.create_text(80,35,text="研 迹",anchor="w",fill="#182d43",font=("Microsoft YaHei UI",16,"bold"))
+        brand.create_text(81,60,text="Y A N J I",anchor="w",fill="#635f59",font=("Segoe UI",9))
+        brand.create_line(18,90,184,90,fill="#d9d8d3")
         def nav_link(title,action):
             b=button(nav,title,action,NAV)
-            b.configure(anchor="w",activebackground="#393b44",fg="#e7e6e7")
+            b.configure(anchor="w",activebackground="#dbe2e6",activeforeground=INK,fg=INK)
             b.pack(fill="x",padx=14,pady=1)
             return b
-        self.home_link=nav_link("首页    /    开始研究",self.home_page)
+        self.home_link=nav_link("研究首页",self.home_page)
         nav_link("科研导师与方案库",self.mentor)
         nav_link("引导实验",self.guided)
         nav_link("一键体验五组实验",self.tour)
         nav_link("使用指南与连接",self.guide)
+        def utility(parent,title,fn):
+            return tk.Button(parent,text=title,command=fn,relief="flat",cursor="hand2",
+                             bg="#e3e5e1",fg=INK,pady=4,activebackground="#d5dcd9")
         storage = tk.Frame(nav, bg=NAV)
         storage.pack(side="bottom", padx=16, pady=(0, 16), fill="x")
-        button(storage, "备份", self.backup, "#32353d").pack(side="left", expand=True, fill="x")
-        button(storage, "恢复", self.restore, "#32353d").pack(side="right", expand=True, fill="x", padx=(6, 0))
-        tk.Label(nav, text="本地项目", bg=NAV, fg="#c7ad96").pack(anchor="w", padx=20, pady=(18,0))
-        self.list = tk.Listbox(nav, bg=NAV, fg="#e7e6e7", selectbackground="#484852",
+        utility(storage, "备份", self.backup).pack(side="left", expand=True, fill="x")
+        utility(storage, "恢复", self.restore).pack(side="right", expand=True, fill="x", padx=(6, 0))
+        tk.Label(nav, text="本地项目", bg=NAV, fg="#666d73").pack(anchor="w", padx=20, pady=(18,0))
+        self.list = tk.Listbox(nav, bg=NAV, fg=INK, selectbackground="#d6e0e8",selectforeground=INK,
                                highlightthickness=0, relief="flat", exportselection=False)
-        button(nav, "打开项目目录", self.folder, "#32353d").pack(side="bottom", fill="x", padx=18, pady=8)
+        utility(nav, "打开项目目录", self.folder).pack(side="bottom", fill="x", padx=18, pady=8)
         self.list.pack(fill="both", expand=True, padx=18, pady=8)
         self.list.bind("<<ListboxSelect>>", self.select)
         self.main = main = tk.Frame(win, bg=BG)
@@ -100,12 +95,12 @@ class Desktop:
         head.pack(fill="x")
         tk.Label(head, text="研究项目", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 17, "bold")).pack(side="left")
-        button(head, "研究路线 / 写作", self.roadmap, "#89482f").pack(side="right", padx=6)
+        button(head, "研究路线 / 写作", self.roadmap, "#284a65").pack(side="right", padx=6)
         button(head, "保存项目", self.save).pack(side="right")
-        button(head, "填入示例", self.example, "#464954").pack(side="right", padx=10)
+        button(head, "填入示例", self.example, "#455c70").pack(side="right", padx=10)
         self.fields = {}
         self.step = tk.StringVar(value="01    定义课题     /     02    设计方案     /     03    运行与复核")
-        tk.Label(main, textvariable=self.step, anchor="w", bg="#e5ecff", fg="#274bad",
+        tk.Label(main, textvariable=self.step, anchor="w", bg="#edf1f3", fg="#203c56",
                  padx=12, pady=7).pack(fill="x", pady=(10, 0))
         for key, label in zip(lab.DEFAULT, ["项目标题", "研究问题", "可检验的假设"]):
             tk.Label(main, text=label, bg=BG, fg=INK).pack(anchor="w", pady=(7, 2))
@@ -118,7 +113,7 @@ class Desktop:
         tk.Label(bar, text="实验历史", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 13, "bold")).pack(side="left")
         button(bar, "＋ 自定义实验", self.custom).pack(side="right")
-        button(bar, "降噪示例", self.run, "#464954").pack(side="right", padx=8)
+        button(bar, "降噪示例", self.run, "#455c70").pack(side="right", padx=8)
         tk.Label(main, text="导入 CSV / Excel，批量对比参数。双击已完成的记录查看实验图表。",
                  fg="#536482", bg=BG, anchor="w").pack(fill="x")
         actions = tk.Frame(main, bg=BG)
@@ -147,7 +142,8 @@ class Desktop:
         self.refresh()
         self.load(None)
         self.home.show()
-        self.win.after(150, self.poll)
+        self.poll_id=self.win.after(150, self.poll)
+        win.bind("<Destroy>",lambda e:win.after_cancel(self.poll_id) if e.widget is win else None,add="+")
 
     def fields_now(self):
         return {k: w.get("1.0", "end-1c") for k, w in self.fields.items()}
@@ -207,6 +203,30 @@ class Desktop:
         self.submit("体验实验", lambda: series.run(project, data, series.digest(data.read_bytes()),
                     "observed", "clean", "V", "1,3,5,7,11", tour=True))
 
+    def tour_summary(self,path):
+        record=lab.read(path)
+        rows=[(g["window"],m["RMSE"]["value"]) for g,m in zip(record["groups"],record["metrics"])]
+        page=Page(self.win,"五组实验    /    结果")
+        title=min(rows,key=lambda x:x[1])[0]
+        welcome.label(page,f"这次实验里，{title} 点窗的误差最小",17,True)
+        welcome.label(page,"比较同一段合成信号。条形越短，处理后的波形越接近参考信号。",fg=welcome.SUB)
+        chart=tk.Canvas(page,bg="white",height=286,highlightthickness=0)
+        chart.pack(fill="x",pady=18)
+        def draw(event):
+            chart.delete("all")
+            peak=max(v for _,v in rows) or 1
+            for i,(window,value) in enumerate(rows):
+                y=35+i*53
+                color=BLUE if window==title else "#a6b6c7"
+                chart.create_text(28,y,text=f"{window} 点",anchor="w",fill=INK)
+                end=105+value/peak*(event.width-256)
+                chart.create_rectangle(105,y-9,end,y+9,fill=color,outline="")
+                chart.create_text(end+14,y,text=f"{value:.5f} V",anchor="w",fill=INK)
+        chart.bind("<Configure>",draw)
+        welcome.label(page,"均方根误差（RMSE）只描述这组数据。换一段信号，最合适的窗宽也可能变化。",fg=welcome.SUB)
+        button(page,"在浏览器打开完整图表 ↗",lambda:webbrowser.open(
+            (path.parent/"study/workbench.html").resolve().as_uri())).pack(anchor="w",pady=14)
+
     def progress(self):
         if self.busy:
             return
@@ -221,7 +241,7 @@ class Desktop:
         import dsh_local
         panel = textview(self.win, "首次试用  /  约 15 分钟\n\n"
                  "1   选「一键体验」，用合成数据比较五种窗宽。无需注册或联网。\n\n"
-                 "2   在右侧切换 RMSE 和输出标准差。分别记下最小值和对应窗宽。"
+                 "2   选择「在浏览器打开完整图表」，在右侧切换 RMSE 和输出标准差。分别记下最小值和对应窗宽。"
                  "两项排序相同吗？你会依据哪个指标评价波形重建？\n\n"
                  "3   在「证据路径」检查数据来源，进入「参数与导出」下载 PNG 并打开。\n\n"
                  "4   关闭报告，在实验历史里双击刚才的记录，核对原参数。\n\n"
@@ -438,13 +458,16 @@ class Desktop:
                 import discussion
                 discussion.show(self, button, *result)
             elif name == "体验实验":
-                webbrowser.open((result.parent / "study/workbench.html").resolve().as_uri())
+                if getattr(self.win,"current_page",None) is None and self.project==result.parent.parent.parent:
+                    self.tour_summary(result)
+                else:
+                    self.status.set("体验完成。请在项目的实验历史中查看结果。")
             elif name == "科研导师":
                 import mentor_dialog
                 mentor_dialog.show(self, button, result)
             elif name == "DSH 审查":
                 self.show_reviews([result])
-        self.win.after(150, self.poll)
+        self.poll_id=self.win.after(150, self.poll)
 
     def preview(self):
         path = self.chosen()
