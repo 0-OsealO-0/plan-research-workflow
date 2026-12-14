@@ -11,12 +11,12 @@ import planner
 from datetime import date
 import projects as lab
 
-BG, INK, SUB, BLUE = "#f2f5fa", "#152a46", "#516783", "#345ade"
+BG, INK, SUB, BLUE = "#f6f7f3", "#163d36", "#526a65", "#096b5b"
 
 
 def btn(parent, label, fn, color=BLUE):
     return tk.Button(parent, text=label, command=fn, font=("Microsoft YaHei UI", 10),
-                     bg=color, fg="white", relief="flat", padx=12, pady=6, cursor="hand2")
+                     bg=color, fg="white", activebackground="#164f46", activeforeground="white", relief="flat", padx=12, pady=6, cursor="hand2")
 
 
 def label(parent, value, size=10, bold=False, fg=INK):
@@ -64,15 +64,29 @@ class Home:
         f = self.frame = tk.Frame(ui.win, bg=BG, padx=26, pady=15)
         top = tk.Frame(f, bg=BG)
         top.pack(fill="x")
-        btn(top, "灵感广场", lambda:self.start("explore"), "#087769").pack(side="right",padx=7)
-        btn(top, "从先见导入", self.import_profile, "#29456c").pack(side="right")
-        label(top, "研迹   /   研究起点", 11, True, BLUE)
-        label(f, "今天，你想探索什么？", 21, True)
-        label(f, "用一句话说说你要做的事。研迹会在本机推荐第一步，你可以随时调整。", fg=SUB)
-        self.input = tk.Text(f, height=2, padx=12, pady=9, relief="flat", wrap="word", font=("Microsoft YaHei UI",11))
-        self.input.pack(fill="x", pady=(12, 5))
-        ghost = tk.Label(self.input, text="例如：下周要交一份课程报告，我还没选题……",
-                         fg="#667896", bg="white", font=("Microsoft YaHei UI", 10))
+        def link(parent,title,command):
+            return tk.Button(parent,text=title,command=command,fg=BLUE,bg=parent["bg"],
+                             activebackground="#d8eee5",relief="flat",cursor="hand2",padx=8,pady=3)
+        link(top,"灵感广场  ↗",lambda:self.start("explore")).pack(side="right")
+        link(top,"从先见导入",self.import_profile).pack(side="right")
+        label(top,"研究起点    /    新项目",10,True,BLUE)
+        hero=tk.Frame(f,bg=BG)
+        hero.pack(fill="x",pady=(9,14))
+        art=tk.Canvas(hero,width=128,height=68,highlightthickness=0,bg=BG)
+        art.pack(side="right")
+        for i in range(7):
+            art.create_line(2,60-i*3,28,54-i*6,62,65-i*4,92,24-i*3,127,30-i*3,
+                            smooth=True,width=1,fill="#76b4a1")
+        art.create_oval(83,7,95,19,fill="#e8a04e",outline="")
+        label(hero,"今天想研究什么？",21,True)
+        label(hero,"写下任务或想法，研迹会推荐第一步。",fg=SUB)
+        card=tk.Frame(f,bg="white",highlightthickness=1,highlightbackground="#c9dcd4",padx=12,pady=9)
+        card.pack(fill="x")
+        self.input=tk.Text(card,height=3,relief="flat",wrap="word",fg=INK,
+                           insertbackground=BLUE,font=("Microsoft YaHei UI",12),undo=True)
+        self.input.pack(fill="x")
+        ghost=tk.Label(self.input,text="例如，下周要交课程报告，我还没选题……",
+                       fg="#647d75",bg="white",font=("Microsoft YaHei UI",11))
         def prompt(event=None):
             ghost.place_forget()
             if not self.text() and self.input.focus_get() != self.input:
@@ -81,30 +95,32 @@ class Home:
         self.input.bind("<FocusIn>", prompt)
         self.input.bind("<FocusOut>", prompt)
         self.prompt = prompt
-        row = tk.Frame(f, bg=BG)
+        row=tk.Frame(card,bg="white")
         row.pack(fill="x")
-        btn(row, "确认起点  →", self.suggest).pack(side="right")
-        btn(row, "关联材料", self.attach, "#415B78").pack(side="left")
-        btn(row, "清除关联", self.reset_materials, "#526984").pack(side="left", padx=4)
-        self.info = label(row, "   可粘贴链接 · 本机保存", 9, fg=SUB)
-        preview = tk.Frame(f, bg="white", padx=18, pady=13)
-        preview.pack(fill="x", pady=(16, 10))
-        self.next = label(preview, "", 13, True, "#087769")
-        self.question = label(preview, "", 11)
-        self.facts = label(preview, "", 10, fg=SUB)
-        self.input.bind("<<Modified>>", self.preview)
+        btn(row,"确认起点  →",self.suggest).pack(side="right")
+        link(row,"＋ 关联材料",self.attach).pack(side="left")
+        link(row,"清除关联",self.reset_materials).pack(side="left")
+        self.info=label(row,"    仅本机保存",9,fg=SUB)
+        self.input.bind("<Control-Return>",lambda e:(self.suggest(),"break")[1])
+        preview=tk.Frame(f,bg="#e2efe8",padx=16,pady=9)
+        preview.pack(fill="x",pady=(12,14))
+        self.next=label(preview,"",12,True,BLUE)
+        self.question=label(preview,"",10)
+        self.facts=label(preview,"",10,fg=SUB)
+        self.input.bind("<<Modified>>",self.preview)
         self.preview()
-        label(f, "不知道怎么说？选一句试试，点击后会追加到输入框。", fg=SUB)
-        grid = tk.Frame(f, bg=BG)
-        grid.pack(fill="x", pady=6)
-        grid.columnconfigure((0,1),weight=1,uniform="columns")
-        for i,(key,(example,_)) in enumerate(PROMPTS.items()):
-            tk.Button(grid,text="＋  "+example,anchor="w",bg="white",fg=INK,
-                      cursor="hand2",relief="flat",pady=6,font=("Microsoft YaHei UI",10),
+        label(f,"试试这些例子    ·    点击追加到输入框",10,True,SUB)
+        grid=tk.Frame(f,bg=BG)
+        grid.pack(fill="x",pady=5)
+        grid.columnconfigure((0,1,2),weight=1,uniform="columns")
+        names=["寻找方向","验证猜想","读懂文献","设计实验","写课程论文","准备答辩"]
+        for i,(example,_) in enumerate(PROMPTS.values()):
+            tk.Button(grid,text=names[i]+"    ＋",anchor="center",bg="white",fg=INK,
+                      activebackground="#d8eee5",cursor="hand2",relief="flat",pady=6,
                       command=lambda value=example:self.example(value)).grid(
-                          row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
+                          row=i//3,column=i%3,sticky="ew",padx=3,pady=3)
         self.recent = tk.Frame(f, bg=BG)
-        self.recent.pack(fill="x",side="bottom")
+        self.recent.pack(fill="x",pady=(14,0))
 
     def example(self, value):
         self.input.focus_set()
@@ -116,14 +132,20 @@ class Home:
         if event and not self.input.edit_modified():
             return
         self.input.edit_modified(False)
+        self.prompt()
         raw = self.text()[:2000] or self.profile.get("interest","")
         key = j.suggest(raw)
         self.next.config(text="建议从这里开始  ·  "+j.STAGES[key][0] if raw else "还没选题也可以开始")
-        self.question.config(text=PROMPTS[key][1] if raw else "先看看灵感广场，或者告诉我最近有哪门课让你好奇。")
-        facts = "    ".join(FIELDS[k]+"  "+v for k,v in j.intake(raw).items() if v)
-        self.facts.config(text=facts[:60] or j.STAGES[key][2][0])
+        brief=j.intake(raw)
+        follow=PROMPTS[key][1]
+        if key=="write" and brief["due"] and brief["length"]:
+            follow="还没选题？确认起点后可以挑一个问题开始。" if "没选题" in raw else "确认起点后，在写作工作台整理要求和草稿。"
+        self.question.config(text=follow if raw else "先看看灵感广场，或者告诉我最近有哪门课让你好奇。")
+        facts = "    ".join(FIELDS[k]+"  "+v for k,v in brief.items() if v)
+        self.facts.config(text=facts[:43] or j.STAGES[key][2][0])
 
     def show(self):
+        self.ui.home_link.configure(bg="#247564")
         self.ui.main.pack_forget()
         self.frame.pack(fill="both",expand=True)
         self.prompt()
@@ -131,8 +153,22 @@ class Home:
             child.destroy()
         if self.ui.paths:
             p = self.ui.paths[0]
-            btn(self.recent,"继续上次项目",lambda:self.resume(p),"#087769").pack(side="right")
-            label(self.recent,lab.read(p/"project.json")["title"][:30],fg=SUB)
+            title=lab.read(p/"project.json")["title"]
+            title=title[:25]+"…" if len(title)>26 else title
+            self.recent.configure(bg="#eaece6",padx=12,pady=8)
+            btn(self.recent,"继续上次项目",lambda:self.resume(p),BLUE).pack(side="right")
+            label(self.recent,title,10,True)
+            hint="最近打开的本地项目"
+            try:
+                if (p/"journey.json").exists():
+                    route=j.route(p)
+                    steps,_,done=planner.plan(route,date.today())
+                    hint=next(("下一步    "+step[0] for step,flag in zip(steps,done) if not flag),"本阶段已完成")
+            except (OSError,ValueError,TypeError,KeyError,AttributeError):
+                hint="请检查项目记录"
+            label(self.recent,hint,9,fg=SUB)
+        else:
+            self.recent.configure(bg=BG,padx=0,pady=0)
 
     def resume(self, project):
         self.ui.load(project)
@@ -144,6 +180,9 @@ class Home:
 
     def summary(self):
         self.preview()
+        if not self.profile and not self.materials:
+            self.info.configure(text="    仅本机保存")
+            return
         self.info.configure(text=f"   已选 {len(self.profile)} 个画像字段 · {len(self.materials)} 份材料（仅路径）")
 
     def attach(self):
@@ -253,7 +292,8 @@ class Home:
             question=topic.get() if key=="explore" else raw or j.STAGES[key][2][0]
             title=kind.get() if key=="write" else question.splitlines()[0][:40]
             if key=="write" and raw:
-                title+=" · "+raw.splitlines()[0][:24]
+                line=raw.splitlines()[0]
+                title+=" · "+(line[:30]+"…" if len(line)>30 else line)
             project=lab.save(self.ui.root,dict(title=title,question=question,hypothesis="尚未提出假设，待研究后补充"))
             pages={}
             if key=="explore":
@@ -284,7 +324,8 @@ def workspace(ui):
     data=j.route(project)
     win=modal(ui,"研究路线",f"900x{max(550,min(740,ui.win.winfo_screenheight()-110))}")
     win.minsize(690,520)
-    label(win,lab.read(project/"project.json")["title"],15,True)
+    heading=lab.read(project/"project.json")["title"]
+    label(win,heading[:35]+"…" if len(heading)>36 else heading,15,True)
     summary="    ".join(name+" "+data["brief"][k] for k,name in FIELDS.items() if data.get("brief",{}).get(k))
     if summary:
         label(win,summary[:72],fg=SUB)
@@ -297,16 +338,40 @@ def workspace(ui):
     kind.set(data["kind"])
     kind.pack(side="left",padx=8)
     schedule=planner.initialize(data,date.today())
-    strip=tk.Frame(win,bg="white",padx=8,pady=4)
-    strip.pack(fill="x")
+    content=tk.Frame(win,bg=BG)
+    strip=tk.Frame(content,bg="white",padx=12,pady=12,width=300)
+    strip.pack(side="left",fill="y",padx=(0,12))
+    strip.pack_propagate(False)
+    label(strip,"今日计划",10,True,SUB)
+    progress=tk.Canvas(strip,bg="#e2efe8",height=5,highlightthickness=0)
+    progress.pack(fill="x",pady=8)
     day=label(strip,"",11,True,"#087769")
+    day.configure(justify="left",wraplength=270)
+    checklist=tk.Canvas(strip,bg="white",highlightthickness=0)
+    scroll=ttk.Scrollbar(strip,command=checklist.yview)
+    checklist.configure(yscrollcommand=scroll.set)
+    tasks=tk.Frame(checklist,bg="white")
+    checklist.create_window(0,0,window=tasks,anchor="nw")
+    def fit_tasks(event=None):
+        height=tasks.winfo_reqheight()
+        checklist.configure(scrollregion=(0,0,258,height))
+        if height>checklist.winfo_height():
+            if not scroll.winfo_manager():
+                scroll.pack(side="right",fill="y",before=checklist)
+        else:
+            scroll.pack_forget()
+            checklist.yview_moveto(0)
+    checklist.pack(fill="both",expand=True)
+    tasks.bind("<Configure>",fit_tasks)
+    checklist.bind("<Configure>",fit_tasks)
     flags=[tk.BooleanVar() for _ in range(4)]
     checks=[]
     for flag in flags:
-        box=tk.Checkbutton(strip,bg="white",anchor="w",variable=flag,command=lambda:mark())
+        box=tk.Checkbutton(tasks,bg="white",anchor="w",justify="left",wraplength=239,pady=5,variable=flag,command=lambda:mark())
         box.pack(fill="x")
+        box.bind("<MouseWheel>",lambda e:checklist.yview_scroll(-1 if e.delta>0 else 1,"units") if scroll.winfo_manager() else None)
         checks.append(box)
-    hint=label(win,"",fg=BLUE)
+    hint=label(win,"",9,fg=SUB)
 
     def render():
         today=date.today()
@@ -317,11 +382,14 @@ def workspace(ui):
             stamp=target.strftime("%m/%d") if target else f"第{i+1}步"
             if target and target<today and not done[i]:
                 stamp+=" 已过期"
-            checks[i].configure(text=f"{stamp}   {action_text}   ·   {standard}",
+            checks[i].configure(text=f"{stamp}    {action_text}\n{standard}",
                                 fg=SUB if done[i] else BLUE if i==active else INK)
         now="本阶段已完成" if active is None else "今天先做  ·  "+steps[active][0]
         end=schedule["end"] or "未设日期"
-        day.configure(text=f"{now}     {sum(done)}/4     ·     目标 {end}")
+        day.configure(text=f"{now}\n{sum(done)} / 4    ·    目标 {end}")
+        progress.delete("all")
+        if any(done):
+            progress.create_rectangle(0,0,276*sum(done)/4,5,fill=BLUE,outline="")
 
     def mark():
         planner.plan(data,date.today())[2][:]=[v.get() for v in flags]
@@ -360,7 +428,11 @@ def workspace(ui):
     bottom.pack(side="bottom",fill="x",pady=(9,0))
     row=tk.Frame(win,bg=BG)
     row.pack(side="bottom",fill="x",pady=6)
-    notes=ScrolledText(win,wrap="word",undo=True,padx=14,pady=10,relief="flat",height=8)
+    content.pack(fill="both",expand=True)
+    paper=tk.Frame(content,bg="white",pady=10,padx=8)
+    paper.pack(fill="both",expand=True)
+    notes_title=label(paper,"项目笔记",11,True,BLUE)
+    notes=ScrolledText(paper,wrap="word",undo=True,padx=14,pady=10,relief="flat",height=8)
     notes.pack(fill="both",expand=True,pady=6)
     def save():
         j.save_page(data,notes.get("1.0","end-1c"),j.page(data)["done"])
@@ -369,6 +441,7 @@ def workspace(ui):
     def activate():
         key=data["stage"]
         kind.configure(state="readonly" if key=="write" else "disabled")
+        notes_title.configure(text="文稿草稿" if key=="write" else "项目笔记")
         current=j.page(data)
         render()
         notes.delete("1.0","end")
@@ -428,12 +501,12 @@ def workspace(ui):
                 items.delete(items.curselection()[0])
                 sync()
         btn(panel,"添加路径",add).pack(side="left")
-        btn(panel,"移除选中路径",remove,"#415776").pack(side="left",padx=8)
+        btn(panel,"移除选中路径",remove,"#365c56").pack(side="left",padx=8)
         def clear():
             data["profile"]={}
             save()
             back()
-        btn(panel,"清除画像字段",clear,"#415776").pack(side="right")
+        btn(panel,"清除画像字段",clear,"#365c56").pack(side="right")
     def bridge():
         save()
         panel=modal(ui,"导出给先见","690x560")
@@ -464,7 +537,7 @@ def workspace(ui):
         btn(panel,"预览 JSON",preview).pack(anchor="e",pady=12)
     stage.bind("<<ComboboxSelected>>",switch)
     kind.bind("<<ComboboxSelected>>",switch)
-    btn(selectors,"材料与画像",materials,"#415776").pack(side="right")
+    btn(selectors,"材料与画像",materials,"#365c56").pack(side="right")
     def coach_panel():
         import coach
         save()
@@ -474,13 +547,16 @@ def workspace(ui):
         import learning
         save()
         learning.show(ui,win,project)
-    btn(row,"知识地图 / 每日任务",study,"#087769").pack(side="right")
-    btn(row,"导出 Markdown",export,"#415776").pack(side="left")
-    btn(row,"导出给先见",bridge,"#415776").pack(side="left",padx=8)
-    btn(bottom,"保存并返回项目",close,"#415776").pack(side="left")
+    def secondary(title,fn):
+        tk.Button(row,text=title,command=fn,fg=SUB,bg=BG,relief="flat",cursor="hand2",
+                  activebackground="#d8eee5").pack(side="left",padx=4)
+    secondary("知识地图 / 每日任务",study)
+    secondary("导出 Markdown",export)
+    secondary("导出给先见",bridge)
+    btn(bottom,"保存并返回项目",close,"#365c56").pack(side="left")
     action=btn(bottom,"请教导师",act)
     action.pack(side="right")
-    btn(bottom,"保存记录",save,"#415776").pack(side="right",padx=8)
+    btn(bottom,"保存记录",save,"#365c56").pack(side="right",padx=8)
     win.protocol("WM_DELETE_WINDOW",close)
     activate()
     return win

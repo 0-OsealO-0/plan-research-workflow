@@ -13,15 +13,15 @@ from tkinter.scrolledtext import ScrolledText
 import projects as lab
 import welcome
 
-NAV = "#122139"
-BLUE = "#325ae0"
-INK = "#182942"
-BG = "#f2f5fa"
+NAV = "#103d3a"
+BLUE = "#096b5b"
+INK = "#173c37"
+BG = "#f6f7f3"
 
 
 def button(parent, label, action, color=BLUE):
     return tk.Button(parent, text=label, command=action, relief="flat", cursor="hand2",
-                     bg=color, fg="white", activebackground="#2745ab", activeforeground="white",
+                     bg=color, fg="white", activebackground="#0a564b", activeforeground="white",
                      padx=14, pady=6, font=("Microsoft YaHei UI", 10))
 
 
@@ -43,7 +43,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  1.0.0")
+        win.title("研迹  /  科研工作台  ·  1.0 RC1")
         # Keep fixed-pixel desktop layouts usable under high Windows scaling.
         scale = float(win.tk.call("tk", "scaling"))
         win.tk.call("tk", "scaling", min(scale, 1.36))
@@ -57,21 +57,31 @@ class Desktop:
         nav = tk.Frame(win, bg=NAV, width=202)
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
-        tk.Label(nav, text="研迹  /  LAB", bg=NAV, fg="white",
-                 font=("Microsoft YaHei UI", 16, "bold")).pack(pady=25)
-        button(nav, "首页   /   开始研究", self.home_page).pack(fill="x", padx=18)
-        button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
-        button(nav, "一键体验   /   5 组实验", self.tour, "#087769").pack(fill="x", padx=18, pady=8)
-        button(nav, "引导实验   /   先猜再试", self.guided, "#284160").pack(fill="x", padx=18,pady=(0,8))
-        button(nav, "试用指南  /  连接检查", self.guide, "#284160").pack(fill="x", padx=18)
+        brand=tk.Canvas(nav,width=202,height=94,bg=NAV,highlightthickness=0)
+        brand.pack()
+        for x,y in [(34,41),(44,50),(54,41)]:
+            brand.create_oval(x-12,y-12,x+12,y+12,outline="#9fe6c7",width=2)
+        brand.create_oval(41,37,47,43,fill="#f4c582",outline="")
+        brand.create_text(78,36,text="研迹",anchor="w",fill="white",font=("Microsoft YaHei UI",17,"bold"))
+        brand.create_text(80,58,text="Y A N J I",anchor="w",fill="#9ecdc0",font=("Segoe UI",9))
+        def nav_link(title,action):
+            b=button(nav,title,action,NAV)
+            b.configure(anchor="w",activebackground="#245850",fg="#e2f2ea")
+            b.pack(fill="x",padx=14,pady=1)
+            return b
+        self.home_link=nav_link("首页    /    开始研究",self.home_page)
+        nav_link("科研导师与方案库",self.mentor)
+        nav_link("引导实验",self.guided)
+        nav_link("一键体验五组实验",self.tour)
+        nav_link("使用指南与连接",self.guide)
         storage = tk.Frame(nav, bg=NAV)
         storage.pack(side="bottom", padx=16, pady=(0, 16), fill="x")
-        button(storage, "备份", self.backup, "#284160").pack(side="left", expand=True, fill="x")
-        button(storage, "恢复", self.restore, "#284160").pack(side="right", expand=True, fill="x", padx=(6, 0))
-        tk.Label(nav, text="本地项目", bg=NAV, fg="#a2b9df").pack(anchor="w", padx=20, pady=(18,0))
-        self.list = tk.Listbox(nav, bg=NAV, fg="#dce8ff", selectbackground="#33517c",
+        button(storage, "备份", self.backup, "#20514b").pack(side="left", expand=True, fill="x")
+        button(storage, "恢复", self.restore, "#20514b").pack(side="right", expand=True, fill="x", padx=(6, 0))
+        tk.Label(nav, text="本地项目", bg=NAV, fg="#98cbbd").pack(anchor="w", padx=20, pady=(18,0))
+        self.list = tk.Listbox(nav, bg=NAV, fg="#e2f2ea", selectbackground="#286057",
                                highlightthickness=0, relief="flat", exportselection=False)
-        button(nav, "打开项目目录", self.folder, "#284160").pack(side="bottom", fill="x", padx=18, pady=8)
+        button(nav, "打开项目目录", self.folder, "#20514b").pack(side="bottom", fill="x", padx=18, pady=8)
         self.list.pack(fill="both", expand=True, padx=18, pady=8)
         self.list.bind("<<ListboxSelect>>", self.select)
         self.main = main = tk.Frame(win, bg=BG)
@@ -278,6 +288,7 @@ class Desktop:
         self.highlight()
 
     def load(self, path):
+        self.home_link.configure(bg=NAV)
         self.home.frame.pack_forget()
         self.main.pack(fill="both", expand=True, padx=25, pady=18)
         self.project = path

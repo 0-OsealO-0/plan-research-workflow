@@ -103,7 +103,16 @@ def check(root):
         ui.home.import_profile()
         click(win.grab_current(), "使用所选字段")
     assert ui.home.profile == dict(major="ee", grade="大一", hours="4-6",direction="comm")
-    ui.home.example(welcome.PROMPTS["write"][0])
+    win.deiconify()
+    win.geometry("830x650")
+    win.update()
+    for key,(sentence,_) in welcome.PROMPTS.items():
+        ui.home.input.delete("1.0","end")
+        ui.home.example(sentence)
+        win.update()
+        assert j.STAGES[key][0] in ui.home.next["text"]
+    ui.home.input.delete("1.0","end")
+    click(ui.home.frame,"写课程论文    ＋")
     win.update()
     assert "三千字" in ui.home.facts["text"]
 
@@ -170,6 +179,12 @@ def check(root):
     export.destroy()
     click(panel,"保存并返回项目")
     assert j.page(j.route(project))["text"].endswith("第一份文本")
+    ui.home_page()
+    win.update()
+    assert any("下一步" in w["text"] for w in widgets(ui.home.recent,tk.Label))
+    click(ui.home.recent,"继续上次项目")
+    assert "第一份文本" in next(widgets(win.grab_current(),tk.Text)).get("1.0","end")
+    click(win.grab_current(),"保存并返回项目")
     ui.home_page()
     ui.home.suggest()
     picker=win.grab_current()
