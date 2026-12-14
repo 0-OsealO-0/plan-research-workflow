@@ -45,6 +45,15 @@ def save_as(parent, filename, content, ext):
             messagebox.showerror("导出失败", str(exc), parent=parent)
 
 
+PROMPTS = {'explore': ['我还没想好做什么方向', '你最近关注哪个领域或课程？'],
+ 'idea': ['我有个猜想，但不确定对不对', '这猜想是从哪篇论文或现象来的？'],
+ 'read': ['我想先把这几篇文献的重点理清', '你手上有哪几篇文献或综述？'],
+ 'experiment': ['我想验证这个猜想，先做个小实验', '手上有哪些数据或设备？'],
+ 'write': ['电子信息专业大一，两周后交三千字课程论文，还没选题', '老师要求多少字，什么时候交？'],
+ 'outcome': ['过两周要答辩，我想先练一遍', '答辩多长，评委最关心什么？']}
+FIELDS = {"major":"专业", "due":"交付时间", "length":"篇幅", "material":"已有材料"}
+
+
 class Home:
     def __init__(self, ui):
         self.ui = ui
@@ -56,8 +65,8 @@ class Home:
         btn(top, "灵感广场", lambda:self.start("explore"), "#087769").pack(side="right",padx=7)
         btn(top, "从先见导入", self.import_profile, "#29456c").pack(side="right")
         label(top, "研迹   /   研究起点", 11, True, BLUE)
-        label(f, "你现在想做什么？", 21, True)
-        label(f, "说说你手上的任务，或直接选一个入口。没有题目也可以开始。", fg=SUB)
+        label(f, "今天，你想探索什么？", 21, True)
+        label(f, "用一句话说说你要做的事。研迹会在本机推荐第一步，你可以随时调整。", fg=SUB)
         self.input = tk.Text(f, height=2, padx=12, pady=9, relief="flat", wrap="word", font=("Microsoft YaHei UI",11))
         self.input.pack(fill="x", pady=(12, 5))
         ghost = tk.Label(self.input, text="例如：下周要交一份课程报告，我还没选题……",
@@ -72,30 +81,45 @@ class Home:
         self.prompt = prompt
         row = tk.Frame(f, bg=BG)
         row.pack(fill="x")
-        btn(row, "建议下一步  →", self.suggest).pack(side="right")
+        btn(row, "确认起点  →", self.suggest).pack(side="right")
         btn(row, "关联材料", self.attach, "#415B78").pack(side="left")
         btn(row, "清除关联", self.reset_materials, "#526984").pack(side="left", padx=4)
         self.info = label(row, "   可粘贴链接 · 本机保存", 9, fg=SUB)
+        preview = tk.Frame(f, bg="white", padx=18, pady=13)
+        preview.pack(fill="x", pady=(16, 10))
+        self.next = label(preview, "", 13, True, "#087769")
+        self.question = label(preview, "", 11)
+        self.facts = label(preview, "", 10, fg=SUB)
+        self.input.bind("<<Modified>>", self.preview)
+        self.preview()
+        label(f, "不知道怎么说？选一句试试，点击后会追加到输入框。", fg=SUB)
         grid = tk.Frame(f, bg=BG)
-        grid.pack(fill="both", expand=True, pady=12)
+        grid.pack(fill="x", pady=6)
         grid.columnconfigure((0,1),weight=1,uniform="columns")
-        grid.rowconfigure((0,1,2),weight=1,uniform="rows")
-        for i, (code,(title,hint,_)) in enumerate(j.STAGES.items()):
-            card = tk.Frame(grid,bg="white",highlightthickness=1,highlightbackground="#dce4f2",
-                            cursor="hand2",takefocus=True,padx=12,pady=5)
-            card.grid(row=i//2,column=i%2,sticky="nsew",padx=5,pady=5)
-            tint = [BLUE,"#007768","#8153ae","#106b96","#985021","#1a5d59"][i]
-            group = tk.Frame(card,bg="white")
-            group.pack(expand=True,fill="x")
-            label(group,f"0{i+1}    {title}   →",12,True,tint)
-            label(group,"       "+hint,10,fg=SUB)
-            for el in (card,group,*group.winfo_children()):
-                el.bind("<Button-1>",lambda _,code=code:self.start(code))
-                el.bind("<Return>",lambda _,code=code:self.start(code))
-                el.bind("<Enter>",lambda _,c=card,t=tint:c.configure(highlightbackground=t))
-                el.bind("<Leave>",lambda _,c=card:c.configure(highlightbackground="#dce4f2"))
+        for i,(key,(example,_)) in enumerate(PROMPTS.items()):
+            tk.Button(grid,text="＋  "+example,anchor="w",bg="white",fg=INK,
+                      cursor="hand2",relief="flat",pady=6,font=("Microsoft YaHei UI",10),
+                      command=lambda value=example:self.example(value)).grid(
+                          row=i//2,column=i%2,sticky="ew",padx=3,pady=3)
         self.recent = tk.Frame(f, bg=BG)
-        self.recent.pack(fill="x",side="bottom",before=grid)
+        self.recent.pack(fill="x",side="bottom")
+
+    def example(self, value):
+        self.input.focus_set()
+        self.input.insert("end", ("，" if self.text() else "")+value)
+        self.input.see("end")
+        self.prompt()
+
+    def preview(self, event=None):
+        if event and not self.input.edit_modified():
+            return
+        self.input.edit_modified(False)
+        raw = self.text()[:2000] or self.profile.get("interest","")
+        key = j.suggest(raw)
+        self.next.config(text="建议从这里开始  ·  "+j.STAGES[key][0] if raw else "还没选题也可以开始")
+        self.question.config(text=PROMPTS[key][1] if raw else "先看看灵感广场，或者告诉我最近有哪门课让你好奇。")
+        facts = "    ".join(FIELDS[k]+"  "+v for k,v in j.intake(raw).items() if v)
+        self.facts.config(text=facts[:60] or j.STAGES[key][2][0])
 
     def show(self):
         self.ui.main.pack_forget()
@@ -117,6 +141,7 @@ class Home:
         return self.input.get("1.0","end-1c").strip()
 
     def summary(self):
+        self.preview()
         self.info.configure(text=f"   已选 {len(self.profile)} 个画像字段 · {len(self.materials)} 份材料（仅路径）")
 
     def attach(self):
@@ -167,6 +192,27 @@ class Home:
         entry=tk.Text(w,height=2,wrap="word",relief="flat",padx=10,pady=8)
         entry.pack(fill="x",pady=4)
         entry.insert("1.0",self.text())
+        fields = tk.Frame(w,bg=BG)
+        fields.pack(fill="x")
+        inputs = {}
+        for i,(k,name) in enumerate(FIELDS.items()):
+            fields.columnconfigure(i,weight=1,uniform="intake")
+            tk.Label(fields,text=name+"（可选）",bg=BG,fg=SUB).grid(row=0,column=i,sticky="w")
+            inputs[k]=ttk.Entry(fields,width=12)
+            inputs[k].grid(row=1,column=i,sticky="ew",padx=(0,6))
+        previous = {}
+        def refresh(event=None):
+            if event and not entry.edit_modified():
+                return
+            entry.edit_modified(False)
+            for k,v in j.intake(entry.get("1.0","end-1c")[:2000]).items():
+                if inputs[k].get()==previous.get(k,""):
+                    value=v or self.profile.get(k,"")
+                    inputs[k].delete(0,"end")
+                    inputs[k].insert(0,value)
+                    previous[k]=value
+        entry.bind("<<Modified>>",refresh)
+        refresh()
         if self.profile:
             label(w,"先见 · "+"   ".join(j.FIELDS[k]+" "+v for k,v in self.profile.items())[:54],fg=SUB)
         details=tk.Frame(w,bg=BG)
@@ -211,7 +257,12 @@ class Home:
             if key=="explore":
                 chosen=next(t for t in inspiration.TOPICS if t.question==question)
                 pages["explore"]=inspiration.seed(chosen)
-            lab.write(project/"journey.json",dict(stage=key,kind=kind.get(),request=raw,profile=self.profile,
+            brief={k:e.get().strip() for k,e in inputs.items() if e.get().strip()}
+            profile=dict(self.profile)
+            profile.pop("major",None)
+            if "major" in brief:
+                profile["major"]=brief["major"]
+            lab.write(project/"journey.json",dict(stage=key,kind=kind.get(),request=raw,profile=profile,brief=brief,
                                                  materials=self.materials,pages=pages))
             w.destroy()
             self.profile={}
@@ -231,6 +282,9 @@ def workspace(ui):
     win=modal(ui,"研究路线",f"900x{max(550,min(740,ui.win.winfo_screenheight()-110))}")
     win.minsize(690,520)
     label(win,lab.read(project/"project.json")["title"],15,True)
+    summary="    ".join(name+" "+data["brief"][k] for k,name in FIELDS.items() if data.get("brief",{}).get(k))
+    if summary:
+        label(win,summary[:72],fg=SUB)
     selectors=tk.Frame(win,bg=BG)
     selectors.pack(fill="x",pady=6)
     stage=ttk.Combobox(selectors,state="readonly",values=[v[0] for v in j.STAGES.values()],width=22)

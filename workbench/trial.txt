@@ -1,4 +1,4 @@
-研迹 V0.9　｜　Windows x64 试用版
+研迹 V0.9.1　｜　Windows x64 试用版
 
 完整解压后双击 ResearchLab.exe。基础功能可离线使用。仅运行你信任的程序。
 

@@ -43,7 +43,7 @@ def build(out):
     (out/"packages.txt").write_text("\n".join(versions), encoding="utf8")
     for part in ("workbench", "pom/scripts", "examples/denoise"):
         for src in (HERE.parent/part).iterdir():
-            if src.suffix in (".py", ".html", ".md", ".csv", ".ps1", ".png"):
+            if src.name == "intake_cases.json" or src.suffix in (".py", ".html", ".md", ".csv", ".ps1", ".png"):
                 copy(src, out/part/src.name)
     copy(HERE.parent/"LICENSE", out/"LICENSE")
     copy(HERE/"trial.txt", out/"从这里开始.txt")

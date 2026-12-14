@@ -49,16 +49,37 @@ FIELDS = {"major":"专业", "grade":"年级", "hours":"每周可用小时", "int
 SCHEMA = "xianjian-yanji/1"
 
 
+def intake(text):
+    """Keep relative dates verbatim for the student to confirm."""
+    def first(pattern):
+        match = re.search(pattern, text)
+        return match[1] if match else ""
+    return dict(
+        major=first(r"(?:我是|我学的是|专业是|^|[，, ])([\u4e00-\u9fff]{2,12}?)(?=专业|大[一二三四])"),
+        due=first(r"((?:(?:20\d\d年)?\d{1,2}月\d{1,2}[日号]?|(?:下下|下|这|本)(?:周|星期)[一二三四五六日天]?|(?:周|星期)[一二三四五六日天]|过[一二两三四五六七八九十\d]+周|[今明][天早晚]|后天|[一二两三四五六七八九十\d]+(?:个星期|周|天)(?:后|内))(?:上午|下午|晚上)?(?:\d{1,2}点)?前?)"),
+        length=first(r"([约近]?[零一二两三四五六七八九十百千万\d,，]{1,12}字(?:左右|以上|以内)?)").lstrip("，,"),
+        material=first(r"(?:已经有|手上有|手头有|已有|有了|我有)([^，。；,\n]{0,15}?(?:数据|初稿|草稿|文献|问卷|笔记|结果|代码))"),
+    )
+
+
 def suggest(text):
+    text = re.sub(r"(?:先别|先不|暂不)[^，。；,！?？]{0,14}", "", text)
+    text = re.sub(r"(?:投稿|答辩|实验|综述|论文|[Pp][Pp][Tt])\s*先(?:停|放|不)[^，。；,！?？]*", "", text)
     text = re.sub(r"(?:暂时不|不要|不想|不需要|不用|不打算)[^，。；,！?？]{0,14}", "", text)
     for part in reversed(re.split(r"[，。；,！?？]|但是|现在|先帮我", text)):
+        if re.search("想方向|方向还没定|课题方向列|没想好做什么|没想好选什么", part):
+            return "explore"
+        if re.search("猜想|提炼.*假设|我想研究|我想探究", part):
+            return "idea"
+        if re.search("相关工作.*读|几篇.*读|方法差异|查找文献", part):
+            return "read"
         if re.search("答辩|成果展示|投稿|汇报|讲稿|路演|ppt", part, re.I):
             return "outcome"
-        if re.search("写|改|润色|撰写|初稿|论文正文", part) and re.search("综述|论文|报告|稿|正文", part):
+        if re.search("写|改|润色|撰写|初稿|论文正文", part) and re.search("综述|论文|报告|稿|正文|引言|方法部分", part):
             return "write"
-        if re.search("分析|画图|绘图|跑实验|实验跑|做实验|处理数据|仿真|[.]?csv|xlsx", part, re.I):
+        if re.search("分析|画图|绘图|跑实验|实验跑|实验补|做实验|做个小实验|处理数据|仿真|[.]?csv|xlsx", part, re.I):
             return "experiment"
-        if re.search("查文献|读论文|读文献|找几篇|综述|学习|看懂|理解", part):
+        if re.search("查文献|读论文|读文献|找几篇|综述|学习一下|看懂|理解", part):
             return "read"
     if re.search("课程报告|毕业论文|实验报告|开题报告|初稿|作业|论文|报告|写作", text):
         return "write"
@@ -74,6 +95,8 @@ def suggest(text):
 
 
 def kind(text):
+    if "课程论文" in text:
+        return "课程报告"
     return next((k for k in KINDS if k in text), "学术论文" if "论文" in text else "课程报告")
 
 

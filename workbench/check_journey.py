@@ -48,6 +48,15 @@ def click(win, name):
 
 def check(root):
     from inspiration import rank
+    import welcome
+    for sentence, stage, due in json.loads(Path(__file__).with_name("intake_cases.json").read_text("utf8")):
+        assert (j.suggest(sentence),j.intake(sentence)["due"]) == (stage,due), sentence
+    for stage,(example,_) in welcome.PROMPTS.items():
+        assert j.suggest(example)==stage, example
+    assert j.intake("我有实验数据")["material"]=="实验数据"
+    assert j.intake("我没有实验数据")["material"]==""
+    assert j.intake("我想研究大学生学习效率")["major"]==""
+
     for word, field in [("算法","计算机"), ("排版","设计"), ("记忆","心理")]:
         assert rank({},word)[0][1].field == field
     assert rank({"major":"ee"})[0][1].field == "电子信息"
@@ -77,11 +86,25 @@ def check(root):
         ui.home.import_profile()
         click(win.grab_current(), "使用所选字段")
     assert ui.home.profile == dict(major="ee", grade="大一", hours="4-6",direction="comm")
-    ui.home.input.insert("1.0","我有一篇课程报告")
+    ui.home.example(welcome.PROMPTS["write"][0])
+    win.update()
+    assert "三千字" in ui.home.facts["text"]
+
     ui.home.suggest()
+    dialog=win.grab_current()
+    win.update()
+    major,due,length,material=[e for e in widgets(dialog,ttk.Entry) if type(e) is ttk.Entry]
+    assert (major.get(),due.get(),length.get())==("电子信息","两周后","三千字")
+    due.delete(0,"end")
+    due.insert(0,"周五")
+    next(widgets(dialog,tk.Text)).insert("end","，我有笔记")
+    win.update()
+    assert due.get()=="周五" and material.get()=="笔记"
     click(win.grab_current(),"确认并打开工作区")
     panel=win.grab_current()
     project=ui.project
+    assert j.route(project)["brief"]["due"]=="周五"
+    assert j.route(project)["kind"]=="课程报告"
     assert j.route(project)["stage"]=="write"
     editor=next(widgets(panel,tk.Text))
     editor.insert("end","第一份文本")
@@ -120,7 +143,8 @@ def check(root):
     win.update()
     listing=next(widgets(picker,tk.Listbox))
     assert listing.size() >= 12 and listing.winfo_ismapped()
-    interest=next(w for w in widgets(picker,ttk.Entry) if not isinstance(w,ttk.Combobox))
+    options=next(b.master for b in widgets(picker,tk.Button) if b["text"]=="重新推荐")
+    interest=next(w for w in widgets(options,ttk.Entry) if type(w) is ttk.Entry)
     interest.insert(0,"记忆")
     click(picker,"重新推荐")
     assert "记忆" in listing.get(0)
