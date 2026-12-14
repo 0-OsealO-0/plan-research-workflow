@@ -39,7 +39,7 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.4")
+        win.title("研迹  /  科研工作台  ·  0.5")
         win.geometry("1120x790")
         win.minsize(830, 650)
         win.configure(bg=BG)
@@ -53,6 +53,7 @@ class Desktop:
         button(nav, "＋  新建项目", self.new).pack(fill="x", padx=18)
         button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
         tk.Label(nav, text="本地项目", bg=NAV, fg="#a2b9df").pack(anchor="w", padx=20, pady=(18,0))
+        button(nav, "一键体验   /   5 组实验", self.tour, "#087769").pack(fill="x", padx=18, pady=8)
         self.list = tk.Listbox(nav, bg=NAV, fg="#dce8ff", selectbackground="#33517c",
                                highlightthickness=0, relief="flat", exportselection=False)
         self.list.pack(fill="both", expand=True, padx=18, pady=18)
@@ -129,6 +130,29 @@ class Desktop:
         elif self.discard():
             self.win.destroy()
 
+    def tour(self):
+        if self.busy or not self.discard():
+            return
+        import series
+        project = lab.save(self.root, dict(title="滑动平均与波形失真 · 体验",
+                           question="窗口越长，波形越接近参考信号吗？",
+                           hypothesis="在这段合成信号上，5 点窗的重建误差最低。"))
+        self.refresh()
+        self.load(project)
+        data = lab.HERE / "signal.csv"
+        self.submit("体验实验", lambda: series.run(project, data, series.digest(data.read_bytes()),
+                    "observed", "clean", "V", "1,3,5,7,11"))
+
+    def progress(self):
+        if self.busy:
+            return
+        n = sum(lab.read(p)["state"] == "完成" for p in self.items)
+        plans = len(list((self.project / "plans").glob("*/plan.json"))) if self.project else 0
+        reviews = sum(len(list(p.parent.glob("reviews/*/response.json"))) for p in self.items)
+        hint = ("一键体验，或先填写研究问题" if not self.project else
+                "制定方案或导入数据" if not n else "对比结果与假设" if not reviews else "核对审查建议")
+        self.step.set(f"方案 {plans}　 /　 已完成实验 {n}　 /　 审查 {reviews}　　 下一步　{hint}")
+
     def example(self):
         if not any(self.fields_now().values()) or messagebox.askyesno("填入示例", "替换编辑框中的文字？保存后才会更新项目。"):
             self.fill(lab.DEFAULT)
@@ -182,6 +206,7 @@ class Desktop:
             self.fill(lab.read(self.project / "project.json"))
         self.original = self.fields_now()
         self.refresh()
+        self.progress()
         self.status.set("项目已保存，历史实验保持原有版本。")
         return True
 
@@ -197,6 +222,7 @@ class Desktop:
                 r["state"], self.summary(r), n))
         if self.items:
             self.table.selection_set("0")
+        self.progress()
 
     @staticmethod
     def summary(r):
@@ -266,10 +292,15 @@ class Desktop:
                 item = str(self.items.index(focus))
                 self.table.selection_set(item)
                 self.table.see(item)
-            self.step.set("01    定义课题     /     02    设计方案     /     03    运行与复核")
+            self.progress()
             self.status.set(name + ("失败" if error else "完成"))
             if error:
                 messagebox.showerror(name, error)
+            elif name == "导师问答":
+                import discussion
+                discussion.show(self, button, *result)
+            elif name == "体验实验":
+                webbrowser.open((result.parent / "study/workbench.html").resolve().as_uri())
             elif name == "科研导师":
                 import mentor_dialog
                 mentor_dialog.show(self, button, result)

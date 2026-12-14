@@ -35,7 +35,7 @@ def show(ui, button, selected=None):
     bottom = tk.Frame(win, bg="#f2f5fa")
     bottom.pack(side="bottom", fill="x", padx=18, pady=13)
     note = tk.StringVar()
-    tk.Label(bottom, textvariable=note, bg="#f2f5fa", fg="#395372", wraplength=440,
+    tk.Label(bottom, textvariable=note, bg="#f2f5fa", fg="#395372", wraplength=360,
              justify="left").pack(side="left")
     body = ScrolledText(win, relief="flat", wrap="word", padx=22, pady=15, spacing3=6,
                         fg="#182942", font=("Microsoft YaHei UI", 11))
@@ -55,6 +55,14 @@ def show(ui, button, selected=None):
         win.destroy()
         series_dialog.show(ui, button, windows=windows, plan=path.parent.name)
 
+    def ask():
+        import discussion
+        plan = mentor.validate(lab.read(active["path"])) if active else None
+        selected_level = level.get()
+        win.destroy()
+        discussion.show(ui, button, project, fields, selected_level, plan)
+
+    button(bottom, "向导师提问", ask, "#087769").pack(side="right", padx=5)
     use = button(bottom, "审阅并填入窗宽", apply)
     use.pack(side="right")
 
