@@ -47,6 +47,13 @@ def click(win, name):
 
 
 def check(root):
+    from inspiration import rank
+    for word, field in [("算法","计算机"), ("排版","设计"), ("记忆","心理")]:
+        assert rank({},word)[0][1].field == field
+    assert rank({"major":"ee"})[0][1].field == "电子信息"
+    assert rank({"major":"ee"},"记忆")[0][1].field == "心理"
+    assert not rank({}, "", "文学", "电脑", 1)
+    assert all(t.hours <= 1 and t.equipment == "纸笔" for _,t,_ in rank({},device="纸笔",hours=1))
     for text, expected in CASES.items():
         assert j.suggest(text) == expected, (text, j.suggest(text))
     raw = dict(profile=dict(major="ee", school="东南大学", interest="音乐", grade="大一",
@@ -109,7 +116,16 @@ def check(root):
     assert j.page(j.route(project))["text"].endswith("第一份文本")
     ui.home_page()
     ui.home.suggest()
-    click(win.grab_current(),"确认并打开工作区")
+    picker=win.grab_current()
+    win.update()
+    listing=next(widgets(picker,tk.Listbox))
+    assert listing.size() >= 12 and listing.winfo_ismapped()
+    interest=next(w for w in widgets(picker,ttk.Entry) if not isinstance(w,ttk.Combobox))
+    interest.insert(0,"记忆")
+    click(picker,"重新推荐")
+    assert "记忆" in listing.get(0)
+    click(picker,"确认并打开工作区")
+    assert "正确回忆" in j.page(j.route(ui.project))["text"]
     assert j.route(ui.project)["stage"]=="explore"
     assert len(ui.paths)==2
     win.destroy()

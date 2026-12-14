@@ -6,6 +6,7 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter.scrolledtext import ScrolledText
 
 import journey as j
+import inspiration
 import projects as lab
 
 BG, INK, SUB, BLUE = "#f2f5fa", "#152a46", "#516783", "#345ade"
@@ -52,6 +53,7 @@ class Home:
         f = self.frame = tk.Frame(ui.win, bg=BG, padx=26, pady=15)
         top = tk.Frame(f, bg=BG)
         top.pack(fill="x")
+        btn(top, "灵感广场", lambda:self.start("explore"), "#087769").pack(side="right",padx=7)
         btn(top, "从先见导入", self.import_profile, "#29456c").pack(side="right")
         label(top, "研迹   /   研究起点", 11, True, BLUE)
         label(f, "你现在想做什么？", 21, True)
@@ -156,13 +158,13 @@ class Home:
         self.start(j.suggest(self.text() or self.profile.get("interest","")))
 
     def start(self, code):
-        w=modal(self.ui,"确认起点","740x620")
+        w=modal(self.ui,"确认起点",f"770x{max(610,min(720,self.ui.win.winfo_screenheight()-95))}")
         label(w,"从这里开始，之后也能换方向",16,True)
-        label(w,"下方可修改入口，也可以补充任务要求。确认后会新建本地项目。", fg=SUB)
+        label(w,"选择入口后，可在下方补充兴趣或任务要求，也可以留空。确认后新建本地项目。", fg=SUB)
         stage=ttk.Combobox(w,values=[v[0] for v in j.STAGES.values()],state="readonly")
         stage.pack(fill="x",pady=6)
         stage.current(list(j.STAGES).index(code))
-        entry=tk.Text(w,height=3,wrap="word",relief="flat",padx=10,pady=8)
+        entry=tk.Text(w,height=2,wrap="word",relief="flat",padx=10,pady=8)
         entry.pack(fill="x",pady=4)
         entry.insert("1.0",self.text())
         if self.profile:
@@ -176,20 +178,8 @@ class Home:
                 child.destroy()
             key=list(j.STAGES)[stage.current()]
             if key=="explore":
-                label(details,"先挑一个愿意花十分钟弄明白的问题",11,True)
-                topics=list(j.TOPICS)
-                interest=self.profile.get("interest")
-                if self.profile.get("major")=="ee" or self.profile.get("direction")=="comm":
-                    topics.insert(0,("通信","隔一堵墙后，手机在同一网络下的信号强度会改变多少？"))
-                elif self.profile.get("major")=="cs":
-                    topics.insert(0,("计算机","同一批数据按不同顺序排列，会影响排序耗时吗？"))
-                if interest:
-                    topics.insert(0,("先见",f"关于{interest[:30]}，哪一个条件改变后会影响使用体验？"))
-                topics.sort(key=lambda x: x[0] not in self.text())
-                topic.set(topics[0][1])
-                for tag,q in topics:
-                    tk.Radiobutton(details,text=tag+"   /   "+q,value=q,variable=topic,bg=BG,
-                                   anchor="w",wraplength=625,justify="left").pack(fill="x")
+                inspiration.picker(details,self.profile,entry,topic)
+                return
             if key=="write":
                 label(details,"选择要交付的文稿",11,True)
                 ttk.Combobox(details,textvariable=kind,values=list(j.KINDS),state="readonly").pack(fill="x",pady=4)
@@ -209,13 +199,20 @@ class Home:
             if len(raw)>2000:
                 messagebox.showerror("描述过长","请保留 2000 字以内，长文可关联材料。",parent=w)
                 return
+            if key=="explore" and not topic.get():
+                messagebox.showinfo("请选择课题","请放宽筛选后再选择。",parent=w)
+                return
             question=topic.get() if key=="explore" else raw or j.STAGES[key][2][0]
             title=kind.get() if key=="write" else question.splitlines()[0][:40]
             if key=="write" and raw:
                 title+=" · "+raw.splitlines()[0][:24]
             project=lab.save(self.ui.root,dict(title=title,question=question,hypothesis="尚未提出假设，待研究后补充"))
+            pages={}
+            if key=="explore":
+                chosen=next(t for t in inspiration.TOPICS if t.question==question)
+                pages["explore"]=inspiration.seed(chosen)
             lab.write(project/"journey.json",dict(stage=key,kind=kind.get(),request=raw,profile=self.profile,
-                                                 materials=self.materials,pages={}))
+                                                 materials=self.materials,pages=pages))
             w.destroy()
             self.profile={}
             self.materials=[]
