@@ -56,8 +56,10 @@ class Launcher {
     [STAThread] static int Main(string[] args) {
         try {
             var root = AppDomain.CurrentDomain.BaseDirectory;
-            var script = args.Length == 1 && args[0] == "--self-test" ?
-                @"workbench\check_mentor.py" : @"workbench\desktop.py";
+            bool studio = Path.GetFileNameWithoutExtension(Application.ExecutablePath) == "YanjiStudio";
+            bool test = args.Length == 1 && args[0] == "--self-test";
+            var script = studio ? @"workbench\studio.py" + (test ? " --self-test" : "") :
+                         (test ? @"workbench\check_mentor.py" : @"workbench\desktop.py");
             var cmd = new ProcessStartInfo(Path.Combine(root, @"runtime\python.exe"),
                 "-X utf8 " + script);
             cmd.WorkingDirectory = root;
@@ -76,6 +78,7 @@ class Launcher {
     compiler = Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     subprocess.run([compiler, "/nologo", "/target:winexe", "/win32icon:"+str(HERE/"yanji.ico"), "/out:ResearchLab.exe",
                     "/reference:System.Windows.Forms.dll", "Launcher.cs"], cwd=out, check=True)
+    copy(out/"ResearchLab.exe",out/"YanjiStudio.exe")
     print(out)
 
 

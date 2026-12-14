@@ -1,0 +1,199 @@
+"""Yanji Studio. Serve only the local UI and explicit research actions."""
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+import time
+from datetime import date
+import webbrowser
+from threading import Lock
+
+import delivery
+import inspiration
+import journey as j
+import manuscript_io
+import planner
+import projects as lab
+
+HERE = Path(__file__).parent
+ASSETS = {"/": ("studio.html", "text/html; charset=utf-8"),
+          "/ink.png": ("mountains.png","image/png"), "/mark.png": ("yanji.png","image/png")}
+
+
+def revision(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else ""
+
+
+def projects(root):
+    return {p.parent.name:p.parent for p in root.glob("*/project.json")
+            if p.is_file() and p.parent.resolve().parent == root.resolve()}
+
+
+def view(project, data):
+    steps, dates, done = planner.plan(data,date.today())
+    kind = data["kind"]
+    return dict(id=project.name, title=lab.read(project/"project.json")["title"],
+                rev=revision(project/"journey.json"), stage=data["stage"], kind=kind,
+                request=data.get("request",""), end=data["schedule"]["end"],
+                steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
+                text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
+                records=data.get("evidence",{}).get(kind,""))
+
+
+def action(root, cmd, payload):
+    today=date.today()
+    if cmd=="init":
+        recent=[]
+        for key,p in projects(root).items():
+            try:
+                meta=lab.read(p/"project.json")
+                modified=max(x.stat().st_mtime for x in [p/"project.json",p/"journey.json"] if x.exists())
+                recent.append([modified,key,meta["title"]])
+            except (ValueError,KeyError,OSError,TypeError):
+                continue
+        return dict(recent=sorted(recent,reverse=True),stages={k:v[0] for k,v in j.STAGES.items()},
+                    kinds=list(j.KINDS),topics=[t._asdict() for t in inspiration.TOPICS])
+    if cmd in ("suggest","create"):
+        raw=payload["raw"].strip()
+        if not 0<len(raw)<=2000:
+            raise ValueError("请用 1 到 2000 字描述任务")
+        brief=j.intake(raw)
+        if cmd=="suggest":
+            return dict(stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
+    if cmd in ("create","save"):
+        stage,kind=payload["stage"],payload["kind"]
+        if stage not in j.STAGES or kind not in j.KINDS:
+            raise ValueError("请重新选择阶段和文体")
+        end=payload["end"]
+        if end:
+            end=date.fromisoformat(end).isoformat()
+    if cmd=="create":
+        project=lab.save(root,dict(title=payload["title"].strip() or raw[:32],
+                         question=raw,hypothesis="尚未提出假设，待研究后补充"))
+        pages={}
+        for t in inspiration.TOPICS:
+            if t.question==raw and stage=="explore":
+                pages[stage]=inspiration.seed(t)
+        data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile={},materials=[],pages=pages,
+                  schedule=dict(start=today.isoformat(),end=end,progress={}))
+        lab.write(project/"journey.json",data)
+        return view(project,data)
+    project=projects(root)[payload["id"]]
+    path=project/"journey.json"
+    version=revision(path)
+    data=j.route(project)
+    if path.exists() and data!=lab.read(path):
+        raise ValueError("项目格式不兼容，已保留原文件")
+    if cmd=="open":
+        result=view(project,data)
+        if result["rev"]!=version:
+            raise ValueError("项目刚刚更新，请重新打开")
+        return result
+    if version!=payload["rev"]:
+        raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")
+    if cmd!="save":
+        raise ValueError("操作不可用")
+    _,_,done=planner.plan(data,today)
+    if len(payload["done"])!=4 or not all(type(x) is bool for x in payload["done"]):
+        raise ValueError("进度格式错误")
+    done[:]=payload["done"]
+    j.save_page(data,payload["text"],j.page(data)["done"])
+    if data["stage"]=="write":
+        data.setdefault("briefs",{})[data["kind"]]=payload["brief"]
+        data.setdefault("evidence",{})[data["kind"]]=payload["records"]
+    if end!=data["schedule"]["end"]:
+        data["schedule"].update(start=today.isoformat(),end=end)
+    if version!=revision(path):
+        raise ValueError("保存期间项目发生变化，请复制草稿后重新打开")
+    if version and payload.get("backup"):
+        folder=project/"draft-backups"
+        folder.mkdir(exist_ok=True)
+        lab.write(folder/(lab.stamp()+".json"),lab.read(path))
+    data.update(stage=stage,kind=kind)
+    lab.write(path,data)
+    return view(project,data)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def send_data(self,body,mime="application/json",status=200):
+        self.send_response(status)
+        self.send_header("Content-Type",mime)
+        self.send_header("Content-Length",str(len(body)))
+        self.send_header("Cache-Control","no-store")
+        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get("Host")!=self.server.local or self.path not in ASSETS:
+            return self.send_error(404)
+        file,mime=ASSETS[self.path]
+        self.send_data((HERE/file).read_bytes(),mime)
+
+    def do_POST(self):
+        if (self.headers.get("Host")!=self.server.local or
+                self.headers.get("Origin")!="http://"+self.server.local or
+                self.headers.get("X-Yanji")!="studio"):
+            return self.send_error(403)
+        try:
+            length=int(self.headers.get("Content-Length","0"))
+            if not 0<=length<=25*1024**2:
+                raise ValueError("文件过大，请控制在 25 MB 以内")
+            raw=self.rfile.read(length)
+            self.server.active=time.monotonic()
+            if self.path=="/import":
+                with tempfile.TemporaryDirectory() as folder:
+                    path=Path(folder)/"input.docx"
+                    path.write_bytes(raw)
+                    result=manuscript_io.load(path)
+            else:
+                payload=json.loads(raw)
+                if self.path=="/export":
+                    with tempfile.TemporaryDirectory() as folder:
+                        path=Path(folder)/"draft.docx"
+                        manuscript_io.export(path,payload["text"])
+                        return self.send_data(path.read_bytes(),"application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                if self.path=="/review":
+                    project=projects(self.server.root)[payload["id"]]
+                    result=delivery.review(payload["text"],payload["brief"],payload["records"],j.route(project))
+                elif self.path=="/alive":
+                    result=True
+                else:
+                    with self.server.lock:
+                        result=action(self.server.root,self.path[1:],payload)
+            self.send_data(json.dumps(result,ensure_ascii=False).encode())
+        except Exception as exc:
+            reason=str(exc) if isinstance(exc,ValueError) else "读取或保存失败，请检查文件和项目状态。"
+            self.send_data(json.dumps(reason).encode(),status=400)
+
+
+def server(root):
+    root.mkdir(exist_ok=True,parents=True)
+    http=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    http.lock=Lock()
+    http.root=root
+    http.local="127.0.0.1:"+str(http.server_port)
+    http.active=time.monotonic()
+    http.timeout=2
+    return http
+
+
+if __name__=="__main__":
+    import sys
+    if "--self-test" in sys.argv:
+        from urllib.request import urlopen
+        from threading import Thread
+        with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as app:
+            Thread(target=app.serve_forever, daemon=True).start()
+            with urlopen("http://"+app.local+"/",timeout=5) as response:
+                assert "研究书房" in response.read().decode()
+            app.shutdown()
+        sys.exit(0)
+    with server(lab.ROOT) as app:
+        webbrowser.open("http://"+app.local+"/")
+        while time.monotonic()-app.active<3600:
+            app.handle_request()
