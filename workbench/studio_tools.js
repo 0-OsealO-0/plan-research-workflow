@@ -1,0 +1,269 @@
+const tabs=['editing','structure','archive','lab','mentor']
+let guide,proposal,historyText,experiments=[],csvText='',pending=false
+function tool(name,params={}){return api('tool/'+name,{...params,id:doc.id})}
+function tab(name){
+ for(const t of tabs){
+  el(t).classList.toggle('selected',name===t)
+  if(t!=='editing')el(t+'Pane').hidden=name!==t
+ }
+}
+function resetTools(){
+ tab('editing')
+ proposal=null
+ csvText=''
+ for(const k of ['csv','ref','question','source','excerpt'])el(k).value=''
+ el('reply').textContent=''
+ el('mode').selectedIndex=0
+ el('unit').value='';el('windows').value='1,3,5,7,11';el('rows').textContent=''
+ el('column').replaceChildren();el('reference').replaceChildren()
+ el('dataset').selectedIndex=0
+ for(const k of ['upload','consent','retain'])el(k).hidden=true
+}
+function headings(){
+ return [...el('draft').value.matchAll(/^(#{1,6})[ \t]+(.+)$/gm)]
+}
+function updateOutline(){
+ if(el('structurePane').hidden)return
+ const s=el('sections'),i=s.selectedIndex
+ s.replaceChildren()
+ for(const h of headings())s.add(new Option('　'.repeat(h[1].length-1)+h[2],h.index))
+ if(!s.length)s.add(new Option('请用 ## 加空格标记章节',''))
+ s.selectedIndex=Math.max(0,Math.min(i,s.length-1))
+}
+function jump(){
+ const d=el('draft'),at=Number(el('sections').value)
+ d.focus();d.setSelectionRange(at,at)
+ const mirror=d.cloneNode()
+ mirror.removeAttribute('id')
+ mirror.style.cssText='position:absolute;left:-10000px;top:0;visibility:hidden;height:0;padding:0;border:0'
+ mirror.style.width=d.clientWidth+'px'
+ mirror.style.font=getComputedStyle(d).font
+ mirror.value=d.value.slice(0,at)
+ document.body.append(mirror)
+ d.scrollTop=Math.max(0,mirror.scrollHeight-48);mirror.remove()
+}
+async function substitute(value){
+ if(value===el('draft').value)return
+ await save()
+ el('draft').value=value;modified()
+ await save(false,true)
+}
+on('editing',()=>tab('editing'))
+on('structure',()=>{tab('structure');updateOutline()})
+el('jump').onclick=jump
+el('sections').onchange=jump
+for(const [id,direction] of [['up',-1],['down',1]])on(id,async()=>{
+ const text=el('draft').value,index=el('sections').selectedIndex
+ const result=await tool('move',{text,index,direction})
+ if(text===result){note('此方向没有同级章节');return}
+ const target=headings()[index]
+ await substitute(result)
+ const next=headings().findIndex(h=>h[0]===target[0])
+ if(next>=0)el('sections').selectedIndex=next
+ requestAnimationFrame(jump)
+})
+on('cite',async()=>{
+ const d=el('draft'),offset=Array.from(d.value.slice(0,d.selectionStart)).length
+ await substitute(await tool('cite',{text:d.value,offset,reference:el('ref').value}))
+ el('ref').value=''
+})
+async function previewVersion(){
+ const key=el('history').value
+ historyText=key?await tool('versions',{key}):null
+ el('past').textContent=key?historyText:'暂无历史快照。'
+ el('recover').hidden=!key
+}
+async function historyList(){
+ const rows=await tool('versions'),s=el('history')
+ s.replaceChildren()
+ for(const [k,d,n] of rows)s.add(new Option(d+'　·　'+n+' 字符',k))
+ await previewVersion()
+}
+on('archive',async()=>{tab('archive');await historyList()})
+on('checkpoint',async()=>{await save();await save(false,true);await historyList()})
+el('history').onchange=()=>guard(previewVersion)
+on('recover',async()=>{if(historyText!==null){await substitute(historyText);tab('editing')}})
+
+el('dataset').onchange=()=>el('upload').hidden=el('dataset').value==='demo'
+el('csv').onchange=()=>guard(async()=>{
+ csvText='';el('rows').textContent=''
+ const f=el('csv').files[0]
+ if(!f)return
+ if(f.size>4000000)throw Error('CSV 限 4 MB')
+ const csv=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())
+ const data=await tool('columns',{csv})
+ csvText=csv
+ el('rows').textContent=data.count+' 行　·　'+data.names.length+' 列'
+ el('column').replaceChildren();el('reference').replaceChildren(new Option('无参考',''))
+ for(const n of data.names)for(const id of ['column','reference'])el(id).add(new Option(n,n))
+})
+function seriesView(){
+ const run=experiments[el('runs').selectedIndex]
+ el('results').hidden=!run
+ if(!run)return
+ el('origin').textContent=(run.demo?'合成练习，不能作为实测数据':'本地数据')+'　·　'+run.column+'　·　'+(run.samples||'未知')+' 个有效样本'
+ const metric=el('metric')
+ metric.replaceChildren()
+ for(const k of Object.keys(run.metrics[0]))metric.add(new Option(k,k))
+ if(run.metrics[0].RMSE)metric.value='RMSE'
+ plot()
+}
+function measurements(){
+ const run=experiments[el('runs').selectedIndex],k=el('metric').value
+ return run.metrics.map((m,i)=>[Object.entries(run.groups[i]).map(([n,v])=>n==='window'?v+' 点':n+'='+v).join(' '),m[k].value,m[k].unit])
+}
+function plot(){
+ const rows=measurements(),key=el('metric').value
+ const peak=Math.max(...rows.map(r=>Math.abs(r[1])))||1
+ const best=Math.min(...rows.map(r=>r[1]))
+ el('chart').replaceChildren()
+ for(const [name,v,unit] of rows){
+  const row=document.createElement('div'),band=document.createElement('i'),value=document.createElement('span')
+  row.append(name,band,value);band.style.width=100*Math.abs(v)/peak+'%'
+  if(key==='RMSE'&&v===best)band.style.background='#b45834'
+  value.textContent=Number(v.toPrecision(6))+' '+unit
+  el('chart').append(row)
+ }
+ el('interpret').textContent=key==='RMSE'?'这组数据中，'+rows.filter(r=>r[1]===best).map(r=>r[0]).join('、')+' 的均方根误差最小。':'条形长度表示绝对值。请结合正负号阅读，数值小不一定代表效果好。'
+}
+async function refreshRuns(){
+ experiments=await tool('runs')
+ el('runs').replaceChildren()
+ for(const r of experiments)el('runs').add(new Option(r.time+'　'+(r.demo?'合成练习':r.column),r.key))
+ el('runs').hidden=!experiments.length
+ seriesView()
+}
+on('lab',async()=>{tab('lab');await refreshRuns()})
+el('runs').onchange=seriesView
+el('metric').onchange=plot
+on('run',async()=>{
+ const demo=el('dataset').value==='demo'
+ if(!demo&&!csvText)throw Error('请先选择 UTF-8 CSV 文件')
+ await save()
+ note('本机计算中…')
+ try{
+ await tool('experiment',{demo,csv:demo?'':csvText,column:el('column').value,reference:el('reference').value,unit:el('unit').value,windows:el('windows').value})
+ await refreshRuns()
+ }finally{note('已保存到本机')}
+})
+on('record',async()=>{
+ if(doc.stage!=='write')throw Error('运行记录已保留。切换到写作阶段后，可把选定的指标加入交稿检查。')
+ const r=experiments[el('runs').selectedIndex]
+ const lines=measurements().map(([name,v,u])=>name+el('metric').value+'='+v+u)
+ el('records').value+='\n# '+(r.demo?'合成练习':'实验')+' '+r.key+'\n'+lines.join('\n')
+ modified();await save();tab('editing');el('standards').open=true
+})
+function invalidate(){proposal=null;el('consent').hidden=true}
+function localAdvice(){
+ invalidate()
+ const mode=el('mode').selectedIndex
+ el('citation').hidden=mode!==2
+ el('offline').textContent=mode===2?guide.checks.join('　'):mode===1?guide.topics[0].join('　'):'先列出手头的材料和最不确定的一点，再写下一个能在十分钟内完成的动作。'
+}
+on('mentor',async()=>{
+ if(dirty)await save()
+ tab('mentor')
+ guide=await tool('guide')
+ el('advice').textContent=guide.action
+ el('standard').textContent='完成标准　'+guide.standard
+ el('saved').textContent=guide.notes.join('\n\n')||'还没有保存建议。'
+ localAdvice()
+})
+el('mode').onchange=localAdvice
+for(const k of ['question','source','excerpt'])el(k).oninput=invalidate
+function query(){
+ const mode=el('mode').selectedIndex
+ return {mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
+}
+on('prepare',async()=>{
+ proposal=await tool('prompt',query())
+ el('spec').textContent=JSON.stringify(proposal,null,2)
+ el('consent').hidden=false
+})
+el('dismiss').onclick=invalidate
+el('send').onclick=async()=>{
+ if(pending||!proposal)return
+ const request={...query(),confirmed:proposal},original=doc
+ invalidate();pending=true;el('prepare').disabled=true
+ el('retain').hidden=true;el('reply').textContent='正在请教 DSH，可继续写作。切换项目或阶段将不再显示本次回答。'
+ try{
+  const result=await tool('ask',request)
+  if(doc!==original)return
+  el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.source?'\n出处　'+request.source:'')
+  el('retain').hidden=false
+ }catch(e){if(doc===original)el('reply').textContent='未获得回复。请检查 DSH 登录和模型配置，仍可使用离线指南。'}
+ finally{pending=false;el('prepare').disabled=false}
+}
+on('retain',async()=>{
+ await save()
+ const value=el('reply').textContent
+ const r=await api('note',{id:doc.id,rev:doc.rev,note:value})
+ doc.rev=r.rev;el('retain').hidden=true
+ el('saved').textContent=[...guide.notes,value].join('\n\n')
+ note('导师笔记已保存')
+})
+
+
+let selection={}
+function clearProfile(){
+ selection={}
+ el('profileFields').replaceChildren()
+ el('profilePane').hidden=true
+ el('profileHint').textContent='仅在本机处理'
+}
+el('profile').onclick=()=>{
+ if(el('profileFields').childElementCount)el('profilePane').hidden=!el('profilePane').hidden
+ else el('profileFile').click()
+}
+el('profileFile').onchange=()=>guard(async()=>{
+ const f=el('profileFile').files[0]
+ el('profileFile').value=''
+ if(!f)return
+ if(f.size>1024*1024)throw Error('画像文件应小于 1 MB')
+ const raw=JSON.parse(await f.text())
+ const {fields,values}=await api('profile',raw)
+ el('profileFields').replaceChildren()
+ for(const [key,value] of Object.entries(values)){
+  const label=document.createElement('label'),box=document.createElement('input')
+  label.style.display='block';label.style.overflowWrap='anywhere'
+  box.type='checkbox';box.value=value;box.name=key;box.checked=!['school','interest'].includes(key)
+  label.append(box,' '+fields[key]+'　'+value);el('profileFields').append(label)
+ }
+ el('profilePane').hidden=false
+})
+on('applyProfile',async()=>{
+ const selected=Object.fromEntries([...el('profileFields').querySelectorAll('input:checked')].map(x=>[x.name,x.value]))
+ config.topics=await api('recommend',{profile:selected})
+ selection=selected;offset=0;topics()
+ el('profileHint').textContent='已选 '+Object.keys(selection).length+' 项'
+ el('profilePane').hidden=true
+})
+on('dropProfile',async()=>{clearProfile();offset=0;await home()})
+function expirePacket(){
+ el('packetView').textContent=''
+ el('getPacket').hidden=true
+}
+function clearPacket(){
+ expirePacket()
+ el('bridgePane').hidden=true
+ for(const k of ['summary','contribution','link','publicTitle'])el(k).value=''
+ el('packetType').selectedIndex=0
+}
+el('bridgePane').oninput=expirePacket
+el('bridge').onclick=()=>{
+ if(!el('publicTitle').value)el('publicTitle').value=doc.title
+ el('bridgePane').hidden=!el('bridgePane').hidden
+}
+el('closePacket').onclick=()=>el('bridgePane').hidden=true
+on('seePacket',async()=>{
+ if(dirty)await save()
+ const packet=await api('packet',{id:doc.id,rev:doc.rev,title:el('publicTitle').value,summary:el('summary').value,
+ contribution:el('contribution').value,link:el('link').value,result:el('packetType').selectedIndex===1})
+ el('packetView').textContent=JSON.stringify(packet,null,2)
+ el('getPacket').hidden=false
+})
+on('getPacket',()=>{
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([el('packetView').textContent],{type:'application/json'}))
+ a.download='研迹-先见.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+})

@@ -3,6 +3,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import sys
+import json
+from unittest.mock import patch
+import dsh_local
 import studio
 import projects
 import manuscript_io
@@ -22,6 +25,10 @@ def check(root, url, shots):
         page.goto(url)
         page.wait_for_selector("#examples button")
         shot("home")
+        page.set_input_files("#profileFile",dict(name="profile.json",mimeType="application/json",
+            buffer=json.dumps({"profile":{"major":"电子信息","school":"不选学校","extra":"忽略"}}).encode()))
+        page.click("#applyProfile")
+        page.wait_for_selector("#profilePane",state="hidden")
         page.click("#examples button")
         page.click("#start")
         page.fill("#title","语音降噪与音色保留")
@@ -57,10 +64,80 @@ def check(root, url, shots):
         page.click("#projects button")
         page.wait_for_selector("#heading:has-text('课程报告')")
         assert "19ms" in page.input_value("#draft")
+        page.click("#structure")
+        page.select_option("#sections",index=1)
+        page.click("#up")
+        page.wait_for_selector("main:not([inert])")
+        assert page.input_value("#draft").startswith("## 方法")
+        page.click("#down")
+        page.wait_for_selector("main:not([inert])")
+        page.focus("#draft")
+        page.keyboard.press("Control+End")
+        page.fill("#ref","课堂实验记录（合成示例）")
+        page.click("#cite")
+        page.wait_for_selector("main:not([inert])")
+        assert "[1] 课堂实验记录" in page.input_value("#draft")
+        page.click("#archive")
+        page.click("#checkpoint")
+        page.wait_for_selector("main:not([inert])")
+        assert "[1]" in page.inner_text("#past")
+        page.fill("#draft","覆盖测试")
+        page.click("#recover")
+        page.wait_for_selector("#archivePane",state="hidden")
+        assert "[1]" in page.input_value("#draft")
+        page.click("#lab")
+        page.click("#run")
+        page.wait_for_selector("#chart div")
+        assert page.locator("#chart div").count()==5
+        assert "5 点" in page.inner_text("#interpret")
+        shot("lab")
+        page.select_option("#dataset","csv")
+        page.set_input_files("#csv",dict(name="测量.csv",mimeType="text/csv",
+            buffer=("测量,参考\n"+"1,1\n2,2\n"*10).encode()))
+        page.wait_for_selector("#rows:has-text('20')")
+        page.select_option("#reference","参考")
+        page.fill("#unit","V")
+        page.fill("#windows","1,3")
+        page.click("#run")
+        page.wait_for_selector("#origin:has-text('本地数据')")
+        assert page.locator("#chart div").count()==2
+        page.click("#record")
+        page.wait_for_selector("#records")
+        assert "1 点RMSE=0V" in page.input_value("#records")
+        with patch.object(dsh_local,"ask",return_value=dict(answer="据摘录“仅有两次观察”，证据有限。")) as mock:
+            page.click("#mentor")
+            page.select_option("#mode",index=2)
+            page.fill("#question","能否外推？")
+            page.fill("#source","模拟记录")
+            page.fill("#excerpt","仅有两次观察")
+            page.click("#prepare")
+            page.wait_for_selector("#consent")
+            assert not mock.called and "19ms" not in page.inner_text("#spec")
+            page.click("#dismiss")
+            assert not mock.called
+            page.click("#prepare")
+            page.click("#send")
+            page.wait_for_selector("#retain")
+            assert mock.call_count==1 and "均见于" in page.inner_text("#reply")
+            page.click("#retain")
+            page.wait_for_selector("#retain",state="hidden")
+            assert "模拟记录" in page.text_content("#saved")
         for width in [390,830]:
             page.set_viewport_size(dict(width=width,height=800))
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.set_viewport_size(dict(width=1280,height=820))
+        page.click("#bridge")
+        page.fill("#summary","合成练习")
+        page.click("#seePacket")
+        page.wait_for_selector("#getPacket")
+        with page.expect_download() as packet:
+            page.click("#getPacket")
+        parsed=json.loads(packet.value.path().read_text(encoding="utf8"))
+        assert set(parsed["payload"])=={"stage","title","summary"}
+        page.fill("#summary","更新")
+        assert not page.is_visible("#getPacket")
         path=next(root.glob("*/journey.json"))
+        assert projects.read(path)["profile"]=={"major":"电子信息"}
         assert list(path.parent.glob("draft-backups/*.json"))
         obj=projects.read(path)
         obj["external"]="外部更新"

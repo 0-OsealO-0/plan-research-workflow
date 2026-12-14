@@ -10,6 +10,7 @@ import webbrowser
 from threading import Lock
 
 import delivery
+import studio_tools
 import inspiration
 import journey as j
 import manuscript_io
@@ -17,7 +18,7 @@ import planner
 import projects as lab
 
 HERE = Path(__file__).parent
-ASSETS = {"/": ("studio.html", "text/html; charset=utf-8"),
+ASSETS = {"/tools.js": ("studio_tools.js","text/javascript; charset=utf-8"),"/": ("studio.html", "text/html; charset=utf-8"),
           "/ink.png": ("mountains.png","image/png"), "/mark.png": ("yanji.png","image/png")}
 
 
@@ -43,6 +44,11 @@ def view(project, data):
 
 def action(root, cmd, payload):
     today=date.today()
+    if cmd=="profile":
+        return dict(fields=j.FIELDS,values=j.profile(payload))
+    if cmd=="recommend":
+        profile=j.profile(dict(schema=j.SCHEMA,type="profile",payload=payload["profile"])) if payload["profile"] else {}
+        return [dict(t._asdict(),reason=reason) for _,t,reason in inspiration.rank(profile)]
     if cmd=="init":
         recent=[]
         for key,p in projects(root).items():
@@ -69,13 +75,18 @@ def action(root, cmd, payload):
         if end:
             end=date.fromisoformat(end).isoformat()
     if cmd=="create":
+        profile=payload.get("profile",{})
+        if profile:
+            profile=j.profile(dict(schema=j.SCHEMA,type="profile",payload=profile))
+            if profile.get("major") and not brief.get("major"):
+                brief["major"]=profile["major"]
         project=lab.save(root,dict(title=payload["title"].strip() or raw[:32],
                          question=raw,hypothesis="尚未提出假设，待研究后补充"))
         pages={}
         for t in inspiration.TOPICS:
             if t.question==raw and stage=="explore":
                 pages[stage]=inspiration.seed(t)
-        data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile={},materials=[],pages=pages,
+        data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile=profile,materials=[],pages=pages,
                   schedule=dict(start=today.isoformat(),end=end,progress={}))
         lab.write(project/"journey.json",data)
         return view(project,data)
@@ -92,12 +103,21 @@ def action(root, cmd, payload):
         return result
     if version!=payload["rev"]:
         raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")
+    if cmd=="packet":
+        return j.packet(data["stage"],payload["title"],payload["summary"],payload["contribution"],
+                        payload["link"],payload["result"])
+    if cmd=="note":
+        data.setdefault("coach_notes",[]).append(dict(date=today.isoformat(),stage=data["stage"],
+            mode="研究书房",text="【AI 建议 · 待核实】"+payload["note"][:64000]))
+        lab.write(path,data)
+        return dict(rev=revision(path))
     if cmd!="save":
         raise ValueError("操作不可用")
     _,_,done=planner.plan(data,today)
     if len(payload["done"])!=4 or not all(type(x) is bool for x in payload["done"]):
         raise ValueError("进度格式错误")
     done[:]=payload["done"]
+    old_text=j.page(data)["text"]
     j.save_page(data,payload["text"],j.page(data)["done"])
     if data["stage"]=="write":
         data.setdefault("briefs",{})[data["kind"]]=payload["brief"]
@@ -106,7 +126,9 @@ def action(root, cmd, payload):
         data["schedule"].update(start=today.isoformat(),end=end)
     if version!=revision(path):
         raise ValueError("保存期间项目发生变化，请复制草稿后重新打开")
-    if version and payload.get("backup"):
+    if version and (payload.get("backup") or (payload["text"]!=old_text and
+            time.time()-max((f.stat().st_mtime for f in (project/"draft-backups").glob("*.json")),default=0)>600)):
+
         folder=project/"draft-backups"
         folder.mkdir(exist_ok=True)
         lab.write(folder/(lab.stamp()+".json"),lab.read(path))
@@ -124,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type",mime)
         self.send_header("Content-Length",str(len(body)))
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+        self.send_header("Content-Security-Policy","default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -152,6 +174,10 @@ class Handler(BaseHTTPRequestHandler):
                     result=manuscript_io.load(path)
             else:
                 payload=json.loads(raw)
+                if self.path.startswith("/tool/"):
+                    project=projects(self.server.root)[payload["id"]]
+                    result=studio_tools.execute(project,self.path[6:],payload)
+                    return self.send_data(json.dumps(result,ensure_ascii=False,allow_nan=False).encode())
                 if self.path=="/export":
                     with tempfile.TemporaryDirectory() as folder:
                         path=Path(folder)/"draft.docx"
@@ -191,6 +217,12 @@ if __name__=="__main__":
             Thread(target=app.serve_forever, daemon=True).start()
             with urlopen("http://"+app.local+"/",timeout=5) as response:
                 assert "研究书房" in response.read().decode()
+            project=action(Path(folder),"create",dict(stage="write",kind="课程报告",raw="测试",title="练习",end=""))
+            target=Path(folder)/project["id"]
+            summary=studio_tools.execute(target,"experiment",dict(demo=True,windows="1,3,5"))
+            assert len(summary["metrics"])==3
+            assert studio_tools.execute(target,"guide",{})["standard"]
+            assert b"resetTools" in (HERE/"studio_tools.js").read_bytes()
             app.shutdown()
         sys.exit(0)
     with server(lab.ROOT) as app:

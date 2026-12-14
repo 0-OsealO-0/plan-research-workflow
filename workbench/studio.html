@@ -3,22 +3,50 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f8f5;color:#192f43;font:15px/1.65 "Microsoft YaHei UI",sans-serif}button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:none;background:none;border-radius:9px;padding:9px 14px;transition:background .16s}button:hover{background:#e2e9ec}button:disabled{opacity:.56;cursor:wait}.main{background:#1b374f;color:white}.main:hover{background:#315773}header{display:flex;align-items:center;gap:14px;padding:16px max(4vw,calc((100vw - 1100px)/2));border-bottom:1px solid #dedfdc;background:#fffefa}header img{width:38px}header strong{font:700 22px SimSun,serif;letter-spacing:.15em}small,.sub{color:#5e6e78;font-size:13px}.spacer{flex:1}main{width:min(92%,1100px);margin:28px auto 60px}section[hidden],[hidden]{display:none!important}.hero{background:#faebd5 url(/ink.png) center 44%/cover;border-radius:18px;padding:48px 4% 72px}h1,h2,h3,p{margin:0}h1{font:700 clamp(26px,3vw,40px)/1.35 SimSun,serif;letter-spacing:.04em;margin:10px 0}h2{font-size:19px;margin:22px 0 12px}h3{font-size:16px}b.tag{color:#9d462d;font:600 12px Georgia;letter-spacing:.16em}.box,.compose{background:white;border:1px solid #e2e4e1;border-radius:16px;padding:23px}.compose{position:relative;margin:-43px 4% 30px;box-shadow:0 14px 35px #243d5110}.compose:focus-within{border-color:#94aabc}textarea{display:block;width:100%;resize:vertical;line-height:1.9}textarea,input,select{background:white;border:1px solid #dadddc;border-radius:8px;padding:10px;min-width:0}#raw,#draft{border:0;outline:none;padding:0 3px}#raw{font-size:17px;min-height:81px}#draft{min-height:43vh;font:17px/2 SimSun,serif}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.list button{display:block;width:100%;text-align:left;padding:14px 0;border-bottom:1px solid #e7e9e6;border-radius:0;overflow-wrap:anywhere}.list button:hover{padding-left:8px}.list small{display:block}.chips{display:flex;gap:8px;flex-wrap:wrap}.chips button{border:1px solid #dde2e3;background:#fff;padding:8px 14px}.chips button:hover{background:#e9f0f3}.form label{display:grid;gap:5px}label{font-size:14px}#workspace .grid{grid-template-columns:minmax(260px,32%) 1fr;align-items:start}#worktitle{overflow-wrap:anywhere;font-size:29px}#steps label{display:flex;align-items:flex-start;gap:10px;padding:14px 0;border-bottom:1px solid #eee;cursor:pointer}input[type=checkbox]{accent-color:#24445c;margin-top:6px;width:16px;height:16px;flex:none}#steps small{display:block;margin-top:4px}progress{width:100%;height:7px;accent-color:#a34e30}.bar{margin:16px 0 20px}.bar button{background:#ebefef}.bar button.main{background:#1b374f}details{margin-top:16px}summary{cursor:pointer;font-size:14px}details textarea{margin:10px 0}#report,#preview{white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f5f6;border-radius:10px;margin-top:12px;padding:14px}#preview{max-height:230px;overflow:auto}#error{position:sticky;top:0;background:#fff0da;color:#862f1d;padding:12px 5%;z-index:3}#state{color:#285950}#draft:focus{box-shadow:inset 2px 0 #d5a57d;padding-left:12px}.empty{padding:20px 0}#topics{max-height:370px;overflow:auto}#confirm{max-width:780px;margin:auto}#require{margin:10px 0 18px}#stageNote{padding:12px 0}#notes{margin-top:12px}button:focus-visible{outline:2px solid #c66943}
 @media(max-width:780px){.grid,#workspace .grid{grid-template-columns:1fr}.hero{padding:22px 15px 48px;background-position:30% center}.hero p,.wide{display:none}.compose{margin:-28px 10px 14px;padding:14px}main{margin-top:14px}header{gap:5px;padding:10px 4%}.box{padding:16px}button{padding:8px}h1{font-size:23px}#draft{min-height:300px}.grid{gap:12px}.row{gap:6px}.bar select{max-width:100%}header small{display:none}}
+.tabs{border-bottom:1px solid #ddd;margin-bottom:14px;gap:0}.tabs button{border-radius:0;padding:9px 12px;color:#526373}.tabs .selected{border-bottom:3px solid #b35431;font-weight:700;color:#183a55}.pane{background:#f4f6f6;padding:14px;border-radius:12px;margin-bottom:12px}.pane input,.pane select{max-width:100%}.pane p{margin:8px 0;overflow-wrap:anywhere}.pane textarea{margin:8px 0}.pane pre{white-space:pre-wrap;max-height:235px;overflow:auto;overflow-wrap:anywhere}.pane button{background:#e4eaee;margin:4px 0}.pane button:hover{background:#cedce6}.pane .main{background:#203c56}.pane .main:hover{background:#345875}#chart>div{display:grid;grid-template-columns:80px 1fr auto;align-items:center;gap:10px;margin:9px 0}#chart i{height:14px;background:#63849b;border-radius:3px}#chart span{font-size:13px}article{min-width:0}#sections,#runs,#history{width:100%}#reply{line-height:1.8}.pane label{display:block;margin-top:6px}
 </style>
 <header><img src="/mark.png" alt=""><strong>研迹</strong><small>YANJI　/　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
 <main>
 <section id="home">
 <div class="hero"><b class="tag">YANJI　 /　 STUDIO</b><h1>从一个问题开始。</h1><p>写下感兴趣的现象，或把老师的要求贴在这里。</p></div>
-<div class="compose"><textarea id="raw" rows="3" maxlength="2000" aria-label="任务描述" placeholder="例如，我想知道耳机降噪时，音乐里的细节会不会也消失？"></textarea><div class="row"><small>仅在本机处理</small><span class="spacer"></span><small class="wide">Ctrl + Enter</small><button class="main" id="start">帮我规划　→</button></div></div>
+<div class="compose"><textarea id="raw" rows="3" maxlength="2000" aria-label="任务描述" placeholder="例如，我想知道耳机降噪时，音乐里的细节会不会也消失？"></textarea><div class="row"><button id="profile">从先见导入</button><input id="profileFile" type="file" accept=".json" hidden><small class="wide" id="profileHint">仅在本机处理</small><span class="spacer"></span><small class="wide">Ctrl + Enter</small><button class="main" id="start">帮我规划　→</button></div></div>
+<div class="box" id="profilePane" hidden><h3>选取先见画像字段</h3>
+<p class="sub">只将勾选项用于本次选题推荐，确认建项时才会保存。不会发送到模型。</p>
+<div id="profileFields"></div><div class="row"><button id="applyProfile" class="main">使用所选字段</button><button id="dropProfile">清除画像</button></div></div>
 <div class="grid"><div><h2>从示例开始</h2><div class="chips" id="examples"></div><h2>接着上次的研究</h2><div id="projects" class="list"></div></div>
 <div><div class="row"><h2>灵感手册</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
 <section id="confirm" hidden><h1>确认你的研究起点</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
 <div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>目标日期<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>文稿类型<select id="kind"></select></label></div>
 <p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
-<section id="workspace" hidden><div class="row"><h1 id="worktitle"></h1><span class="spacer"></span><button id="save" class="main">保存进度</button></div>
+<section id="workspace" hidden><div class="row"><h1 id="worktitle"></h1><span class="spacer"></span><button id="bridge">导出给先见</button><button id="save" class="main">保存进度</button></div>
+<div class="box" id="bridgePane" hidden><h3>准备先见交接文件</h3>
+<p class="sub">只导出下方信息和当前阶段。正文、实验数据和导师笔记不会自动包含。下载后自行决定是否分享。</p>
+<div class="grid"><label>标题 <input id="publicTitle" maxlength="80"></label><select id="packetType" aria-label="交接类型"><option>进行中的项目</option><option>已有成果</option></select></div>
+<textarea id="summary" placeholder="可公开的摘要" rows="3"></textarea><textarea id="contribution" rows="2" placeholder="个人贡献（选填）"></textarea>
+<input id="link" type="url" style="width:100%" placeholder="公开的 HTTPS 链接（选填）">
+<div class="row"><button id="seePacket">核对内容</button><button id="closePacket">收起</button></div>
+<pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="packetView"></pre>
+<button class="main" id="getPacket" hidden>下载交接文件</button></div>
 <div class="row bar"><select id="phase" aria-label="阶段"></select><select id="format" aria-label="文体"></select><span class="spacer"></span><label>目标日期 <input type="date" id="deadline"></label></div>
 <div class="grid"><aside class="box"><b class="tag" id="count"></b><h2 id="today"></h2><progress max="4" value="0" id="meter"></progress><div id="steps"></div><details><summary>原始任务</summary><p id="notes"></p></details></aside>
 <article class="box"><div class="row"><h3 id="heading">研究笔记</h3><span class="spacer"></span><small id="words"></small></div>
+<div class="row tabs"><button id="editing" class="selected">正文</button><button id="structure">章节与引用</button><button id="archive">历史版本</button><button id="lab">实验</button><button id="mentor">导师</button></div>
+<div id="structurePane" class="pane" hidden><select id="sections" aria-label="章节导航"></select><div class="row"><button id="jump">定位</button><button id="up">上移</button><button id="down">下移</button></div>
+<p class="sub">用 ## 标记章节。将光标放在正文要引用的位置，再填写已核实的出处。</p>
+<textarea id="ref" rows="2" placeholder="作者、题名、年份、来源链接或 DOI"></textarea><button id="cite">插入编号与条目</button></div>
+<div id="archivePane" class="pane" hidden><p>替换、移动章节和恢复前会留一份副本，也可以手动保存快照。</p><button id="checkpoint">保存当前快照</button><select id="history" aria-label="历史快照"></select><pre id="past"></pre><button id="recover">备份当前稿并恢复此版正文</button></div>
+<div id="labPane" class="pane" hidden><h3>比较平滑效果</h3><p class="sub">适合等间隔采样的数值序列。窗宽表示取多少个相邻样本求平均。会在本地项目保存运行记录和数据副本。</p>
+<select id="dataset" aria-label="数据来源"><option value="demo">合成信号 · 练习用</option><option value="csv">自己的 CSV</option></select>
+<div id="upload" hidden><input type="file" id="csv" accept=".csv"><p id="rows"></p><div class="row"><label>观测列 <select id="column"></select></label><label>参考列 <select id="reference"></select></label><label>单位 <input id="unit" size="6" maxlength="16"></label></div></div>
+<div class="row"><label>窗宽 <input id="windows" value="1,3,5,7,11" size="15"></label><button id="run" class="main">运行比较</button></div>
+<select id="runs" aria-label="历史实验"></select><div id="results" hidden><p id="origin" class="sub"></p><select id="metric" aria-label="指标"></select><div id="chart"></div><p id="interpret"></p><button id="record">加入实验记录</button></div></div>
+<div id="mentorPane" class="pane" hidden><h3 id="advice"></h3><p id="standard"></p>
+<select id="mode" aria-label="导师模式"><option>今天怎么做</option><option>帮我选题</option><option>核对文献</option></select><p id="offline"></p>
+<textarea id="question" rows="2" placeholder="填写要向导师请教的问题"></textarea>
+<div id="citation" hidden><input id="source" placeholder="出处和页码"><textarea id="excerpt" rows="3" placeholder="原文摘录"></textarea></div>
+<button id="prepare">预览发送内容</button><div id="consent" hidden><p>DSH 可能调用远程模型并产生费用。请核对以下内容，移除私密资料。</p><pre id="spec"></pre><button id="send" class="main">确认发送给 DSH</button><button id="dismiss">取消</button></div>
+<pre id="reply"></pre><button id="retain" hidden>存为待核实建议</button><details><summary>已保存的导师笔记</summary><pre id="saved"></pre></details></div>
 <div class="row bar"><button id="load">导入 Word</button><input hidden type="file" id="file" accept=".docx"><button id="diagnose">交稿检查</button><button id="download">导出 Word</button></div>
 <div hidden id="importer"><p id="preview"></p><div class="row"><button id="replace">备份并替换</button><button id="cancel">取消</button></div></div>
 <details id="standards"><summary>课程要求与实验记录</summary><textarea id="brief" rows="3" placeholder="至少 1000 字，必须包含方法、结果"></textarea><textarea id="records" rows="2" placeholder="每行一条，例如平均耗时=12ms"></textarea></details>
@@ -66,13 +94,13 @@ function topics(){
  el('topics').replaceChildren()
  for(let i=0;i<3;i++){
   const t=config.topics[(i+offset)%config.topics.length]
-  item('topics',t.question,t.field+'　/　'+t.equipment+'　/　约 '+t.hours+' 小时',()=>fill(t.question,true))
+  item('topics',t.question,t.field+'　/　'+t.equipment+'　/　约 '+t.hours+' 小时'+(t.reason?'　·　'+t.reason:''),()=>fill(t.question,true))
  }
  offset=(offset+3)%config.topics.length
 }
 async function home(){
  if(dirty)await save()
- config=await api('init');doc=null;note('');page('home')
+ config=await api('init');if(Object.keys(selection).length)config.topics=await api('recommend',{profile:selection});doc=null;note('');page('home')
  for(const id of ['projects','examples','stage','phase','kind','format'])el(id).replaceChildren()
  for(const [k,v] of Object.entries(config.stages))for(const id of ['stage','phase'])el(id).add(new Option(v,k))
  for(const k of config.kinds)for(const id of ['kind','format'])el(id).add(new Option(k,k))
@@ -93,8 +121,8 @@ on('start',async()=>{
  page('confirm')
 })
 on('create',async()=>{
- const result=await api('create',{raw:el('require').value,title:el('title').value,stage:el('stage').value,kind:el('kind').value,end:el('due').value})
- el('raw').value='';chosenTopic=null;render(result)
+ const result=await api('create',{profile:selection,raw:el('require').value,title:el('title').value,stage:el('stage').value,kind:el('kind').value,end:el('due').value})
+ el('raw').value='';chosenTopic=null;clearProfile();render(result)
 })
 function progress(){
  const n=doc.done.filter(Boolean).length
@@ -102,6 +130,8 @@ function progress(){
  el('today').textContent=n===4?'本阶段已完成':doc.steps[doc.done.indexOf(false)][0]
 }
 function render(d){
+ resetTools()
+ clearPacket()
  el('standards').open=false;el('notes').parentElement.open=false
  doc=d;dirty=false;clearTimeout(timer);page('workspace');note('已保存到本机')
  el('phase').value=d.stage;el('format').value=d.kind;el('deadline').value=d.end
@@ -122,6 +152,7 @@ function render(d){
 function words(){el('words').textContent=el('draft').value.replace(/\s/g,'').length+' 字符'}
 let serial=0,queue=Promise.resolve()
 function modified(){
+ updateOutline()
  dirty=true;serial++;words();el('report').hidden=true;note('待保存')
  clearTimeout(timer);timer=setTimeout(()=>save().catch(e=>{fail(e.message);note('未保存')}),1100)
 }
@@ -164,5 +195,5 @@ document.onkeydown=e=>{
  if(e.ctrlKey&&e.key.toLowerCase()==='s'&&doc){e.preventDefault();el('save').click()}
 }
 setInterval(()=>api('alive').catch(()=>fail('本地服务已断开，请先复制未保存的内容。')),60000)
-guard(home)
-</script></html>
+window.addEventListener("DOMContentLoaded",()=>guard(home))
+</script><script src="/tools.js"></script></html>
