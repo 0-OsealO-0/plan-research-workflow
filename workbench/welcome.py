@@ -465,6 +465,11 @@ def workspace(ui):
     stage.bind("<<ComboboxSelected>>",switch)
     kind.bind("<<ComboboxSelected>>",switch)
     btn(selectors,"材料与画像",materials,"#415776").pack(side="right")
+    def coach_panel():
+        import coach
+        save()
+        coach.show(ui,win,data,save)
+    btn(bottom,"随身导师",coach_panel,"#087769").pack(side="left",padx=6)
     def study():
         import learning
         save()
