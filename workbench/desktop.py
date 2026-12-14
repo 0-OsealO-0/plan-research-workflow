@@ -11,6 +11,7 @@ import archive_project
 from tkinter.scrolledtext import ScrolledText
 
 import projects as lab
+import welcome
 
 NAV = "#122139"
 BLUE = "#325ae0"
@@ -42,18 +43,23 @@ class Desktop:
         self.project = None
         self.events = queue.Queue()
         self.root.mkdir(parents=True, exist_ok=True)
-        win.title("研迹  /  科研工作台  ·  0.6")
-        win.geometry("1120x790")
+        win.title("研迹  /  科研工作台  ·  0.7")
+        # Keep fixed-pixel desktop layouts usable under high Windows scaling.
+        scale = float(win.tk.call("tk", "scaling"))
+        win.tk.call("tk", "scaling", min(scale, 1.36))
+        width = max(830, min(1120, win.winfo_screenwidth()-40))
+        height = max(650, min(790, win.winfo_screenheight()-100))
+        win.geometry(f"{width}x{height}")
         win.minsize(830, 650)
         win.configure(bg=BG)
         win.option_add("*Font", "{Microsoft YaHei UI} 10")
         win.protocol("WM_DELETE_WINDOW", self.close)
-        nav = tk.Frame(win, bg=NAV, width=225)
+        nav = tk.Frame(win, bg=NAV, width=202)
         nav.pack(side="left", fill="y")
         nav.pack_propagate(False)
-        tk.Label(nav, text="研迹   /   LAB", bg=NAV, fg="white",
-                 font=("Microsoft YaHei UI", 18, "bold")).pack(pady=25)
-        button(nav, "＋  新建项目", self.new).pack(fill="x", padx=18)
+        tk.Label(nav, text="研迹  /  LAB", bg=NAV, fg="white",
+                 font=("Microsoft YaHei UI", 16, "bold")).pack(pady=25)
+        button(nav, "首页   /   开始研究", self.home_page).pack(fill="x", padx=18)
         button(nav, "科研导师   /   方案库", self.mentor, "#284160").pack(fill="x", padx=18, pady=(10,0))
         button(nav, "一键体验   /   5 组实验", self.tour, "#087769").pack(fill="x", padx=18, pady=8)
         button(nav, "试用指南  /  连接检查", self.guide, "#284160").pack(fill="x", padx=18)
@@ -67,7 +73,7 @@ class Desktop:
         button(nav, "打开项目目录", self.folder, "#284160").pack(side="bottom", fill="x", padx=18, pady=8)
         self.list.pack(fill="both", expand=True, padx=18, pady=8)
         self.list.bind("<<ListboxSelect>>", self.select)
-        main = tk.Frame(win, bg=BG)
+        self.main = main = tk.Frame(win, bg=BG)
         main.pack(fill="both", expand=True, padx=25, pady=18)
         self.status = tk.StringVar()
         tk.Label(main, textvariable=self.status, bg=BG, fg=BLUE, anchor="w").pack(side="bottom", fill="x")
@@ -75,6 +81,7 @@ class Desktop:
         head.pack(fill="x")
         tk.Label(head, text="研究项目", bg=BG, fg=INK,
                  font=("Microsoft YaHei UI", 17, "bold")).pack(side="left")
+        button(head, "研究路线 / 写作", self.roadmap, "#087769").pack(side="right", padx=6)
         button(head, "保存项目", self.save).pack(side="right")
         button(head, "填入示例", self.example, "#415776").pack(side="right", padx=10)
         self.fields = {}
@@ -117,8 +124,10 @@ class Desktop:
         scrollbar.pack(side="right", fill="y", pady=5)
         self.table.pack(fill="both", expand=True, pady=5)
         self.table.bind("<Double-1>", lambda _: self.open_run())
+        self.home = welcome.Home(self)
         self.refresh()
-        self.load(self.paths[0] if self.paths else None)
+        self.load(None)
+        self.home.show()
         self.win.after(150, self.poll)
 
     def fields_now(self):
@@ -197,8 +206,20 @@ class Desktop:
             self.submit("恢复", lambda: archive_project.restore(self.root, Path(path)))
 
     def example(self):
+        if self.home.frame.winfo_manager():
+            self.load(None)
         if not any(self.fields_now().values()) or messagebox.askyesno("填入示例", "替换编辑框中的文字？保存后才会更新项目。"):
             self.fill(lab.DEFAULT)
+
+    def roadmap(self):
+        if self.save():
+            return welcome.workspace(self)
+
+    def home_page(self):
+        if self.discard():
+            self.load(None)
+            self.refresh()
+            self.home.show()
 
     def new(self):
         if self.discard():
@@ -208,7 +229,8 @@ class Desktop:
         sel = self.list.curselection()
         if sel and self.paths[sel[0]] != self.project:
             if self.discard():
-                self.load(self.paths[sel[0]])
+                path = self.paths[sel[0]]
+                self.home.resume(path) if self.home.frame.winfo_manager() else self.load(path)
             else:
                 self.highlight()
 
@@ -222,7 +244,13 @@ class Desktop:
     def refresh(self):
         self.list.delete(0, "end")
         self.paths = []
-        for file in sorted(self.root.glob("*/project.json"), reverse=True):
+        def recent(file):
+            try:
+                route = file.parent / "journey.json"
+                return max(file.stat().st_mtime, route.stat().st_mtime if route.exists() else 0)
+            except OSError:
+                return 0
+        for file in sorted(self.root.glob("*/project.json"), key=recent, reverse=True):
             try:
                 meta = lab.read(file)
                 if not all(isinstance(meta[k], str) for k in lab.DEFAULT):
@@ -235,6 +263,8 @@ class Desktop:
         self.highlight()
 
     def load(self, path):
+        self.home.frame.pack_forget()
+        self.main.pack(fill="both", expand=True, padx=25, pady=18)
         self.project = path
         self.highlight()
         self.fill(lab.read(path / "project.json") if path else {})
@@ -278,11 +308,17 @@ class Desktop:
         return "降噪示例"
 
     def mentor(self):
+        if self.home.frame.winfo_manager():
+            self.home.suggest()
+            return
         if self.save():
             import mentor_dialog
             return mentor_dialog.show(self, button)
 
     def custom(self):
+        if self.home.frame.winfo_manager():
+            self.home.start("experiment")
+            return
         if not self.busy and self.save():
             import series_dialog
             series_dialog.show(self, button)

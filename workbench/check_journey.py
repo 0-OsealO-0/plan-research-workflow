@@ -1,0 +1,121 @@
+"""V0.7 local welcome, writing and exchange acceptance. No network or DSH required."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import json
+import tkinter as tk
+from tkinter import ttk
+
+import desktop
+import journey as j
+import projects as lab
+
+CASES = {
+    "我一点想法都没有，连要做什么题目都不知道":"explore",
+    "我不想跟着师兄的题目做，可自己又完全没方向":"explore",
+    "课程报告下周就要交，可我还不知道写什么，老师说题目随便选":"write",
+    "我有个大概的想法，但不确定值不值得做下去":"idea",
+    "我不想现在就动笔，先帮我找几篇近两年的文献看看别人怎么做的":"read",
+    "方向是定了，但文献一点没读，先把这块的综述帮我理一遍":"read",
+    "文献看得差不多了，我想先把实验跑起来，数据还没出来":"experiment",
+    "实验数据出来了，帮我看看该怎么分析、怎么画图":"experiment",
+    "我已经有一版初稿了，帮我改改，主要是逻辑和表达":"write",
+    "文献读完了，实验也做完了，现在得把这些写成论文正文":"write",
+    "实验做完了，下周组会要汇报成果，帮我想想怎么讲":"outcome",
+    "明天答辩，帮我把PPT和讲稿捋一遍，怕被老师问住":"outcome",
+    "我想写毕业论文，没有实验数据":"write",
+    "先不做实验，帮我读论文":"read",
+    "不想写论文，只想做个项目":"experiment",
+    "已有论文，帮我准备答辩":"outcome",
+    "没想法":"explore",
+    "我已经有了一些成果":"outcome",
+    "我没有方向":"explore",
+}
+
+
+def widgets(parent, kind):
+    for child in parent.winfo_children():
+        if isinstance(child, kind):
+            yield child
+        yield from widgets(child, kind)
+
+
+def click(win, name):
+    button = next(b for b in widgets(win, tk.Button) if b.cget("text") == name)
+    button.invoke()
+    win.update()
+
+
+def check(root):
+    for text, expected in CASES.items():
+        assert j.suggest(text) == expected, (text, j.suggest(text))
+    raw = dict(profile=dict(major="ee", school="东南大学", interest="音乐", grade="大一",
+                            hours="4-6", private="private"), dir="comm", notes=["private"])
+    assert "private" not in str(j.profile(raw))
+    assert j.profile(dict(schema=j.SCHEMA, type="profile", payload={"grade":"大一"})) == {"grade":"大一"}
+    try:
+        j.profile(dict(schema="future",type="profile",payload=dict(major="cs")))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid version")
+    win = tk.Tk()
+    win.withdraw()
+    ui = desktop.Desktop(win, root)
+    win.update()
+    assert ui.home.frame.winfo_manager() and not ui.paths
+    source = root/"先见-我的记录.json"
+    lab.write(source,raw)
+    with patch("welcome.filedialog.askopenfilename",return_value=str(source)):
+        ui.home.import_profile()
+        click(win.grab_current(), "使用所选字段")
+    assert ui.home.profile == dict(major="ee", grade="大一", hours="4-6",direction="comm")
+    ui.home.input.insert("1.0","我有一篇课程报告")
+    ui.home.suggest()
+    click(win.grab_current(),"确认并打开工作区")
+    panel=win.grab_current()
+    project=ui.project
+    assert j.route(project)["stage"]=="write"
+    editor=next(widgets(panel,tk.Text))
+    editor.insert("end","第一份文本")
+    stage,kind=list(widgets(panel,ttk.Combobox))
+    def choose(combo,i):
+        combo.current(i)
+        combo.event_generate("<<ComboboxSelected>>")
+        win.update()
+    choose(kind,1)
+    assert "附录" in editor.get("1.0","end")
+    editor.insert("end","第二份文本")
+    for i in range(6):
+        choose(stage,i)
+    choose(stage,4)
+    assert "第二份文本" in editor.get("1.0","end")
+    choose(kind,0)
+    assert "第一份文本" in editor.get("1.0","end")
+    with patch("welcome.filedialog.asksaveasfilename",return_value=str(root/"稿件.md")):
+        click(panel,"导出 Markdown")
+    assert "第一份文本" in (root/"稿件.md").read_text(encoding="utf8")
+    click(panel,"导出给先见")
+    export=win.grab_current()
+    list(widgets(export,tk.Text))[1].insert("end","公开摘要")
+    with patch("welcome.messagebox.askyesno",return_value=True), patch(
+            "welcome.filedialog.asksaveasfilename",return_value=str(root/"out.json")):
+        click(export,"预览 JSON")
+    packet=lab.read(root/"out.json")
+    assert set(packet["payload"])=={"title","summary","stage"}
+    assert "第一份文本" not in str(packet) and "private" not in str(packet)
+    export.destroy()
+    click(panel,"保存并返回项目")
+    assert j.page(j.route(project))["text"].endswith("第一份文本")
+    ui.home_page()
+    ui.home.suggest()
+    click(win.grab_current(),"确认并打开工作区")
+    assert j.route(ui.project)["stage"]=="explore"
+    assert len(ui.paths)==2
+    win.destroy()
+
+
+if __name__=="__main__":
+    with TemporaryDirectory() as folder:
+        check(Path(folder))
+    print("journey OK",len(CASES))

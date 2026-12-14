@@ -9,7 +9,9 @@ produce, and which machine check gates it.
 
 ---
 
-## 研迹 V0.6 · 科研工作台
+## 研迹 V0.7 · 科研工作台
+
+从探索、构思、调研、实验、写作或成果整理中任选入口。支持分阶段保存草稿、导入先见画像和导出成果摘要。[交换接口说明](workbench/bridge.md)
 
 [15 分钟试用卡](workbench/trial.txt) · 离线可用，支持项目备份与副本恢复。
 

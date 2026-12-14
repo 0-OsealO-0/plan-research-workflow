@@ -33,6 +33,7 @@ def check(root):
     win = tk.Tk()
     win.withdraw()
     ui = desktop.Desktop(win, root)
+    ui.load(project)
     window = ui.mentor()
     win.update()
     def apply_button(w):
