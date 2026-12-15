@@ -23,6 +23,10 @@ DEFAULT = dict(title="滑动平均的降噪代价", question="平均窗越长，
 TRASH = ".trash"
 TRASH_META = ".yanji-trash.json"
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+TRASH_STALE = ("回收站请求已过期：这个条目可能已恢复、已永久删除，或对应项目后来又移入了回收站。"
+               "本次请求被拒绝，未改动任何文件。请刷新回收站，核对最新条目后重新操作。")
+PROJECT_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}")
+TRASH_TOKEN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,133}")
 _GUARDS = {}
 _GUARDS_LOCK = threading.Lock()
 _DEPTH = threading.local()
@@ -175,11 +179,30 @@ def trash_root(root, create=False):
     return folder
 
 
+def _token_original(token):
+    """Recover the bound project id without trusting optional metadata.
+
+    A new admission always appends a 32-hex random suffix; r3 collision
+    entries used 10 hex digits. Bare ids (including old Trash entries) are
+    returned unchanged. Only the rightmost complete suffix is removed, so
+    double hyphens inside an older project id do not truncate it.
+    """
+    original, marker, suffix = token.rpartition("--")
+    return original if marker and original and re.fullmatch(r"(?:[0-9a-f]{10}|[0-9a-f]{32})", suffix) else token
+
+
 def _trash_entry(root, token, metadata=None):
-    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}", token):
+    # 134 = at most 100-character project id + "--" + full 32-hex UUID4.
+    # Older entries are a subset of the same safe directory-name characters.
+    if not isinstance(token, str) or not TRASH_TOKEN.fullmatch(token):
         raise ValueError("回收站条目无效，请刷新回收站后重试。")
     folder = trash_root(root)
     source = folder / token
+    if not source.exists() and not _is_link(source):
+        # The caller is holding the library lock. A token that no longer has
+        # its own directory was restored, purged, or replaced by a later
+        # admission. Never look it up by the embedded project id.
+        raise ValueError(TRASH_STALE)
     _real_directory(source, folder)
     meta_path = source / TRASH_META
     if _is_link(meta_path):
@@ -189,9 +212,9 @@ def _trash_entry(root, token, metadata=None):
     except (OSError, ValueError):
         info = {}
     original = info.get("originalId") if metadata is None else metadata.get("originalId")
-    if not isinstance(original, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}", original):
-        original = token.split("--", 1)[0]
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}", original):
+    if not isinstance(original, str) or not PROJECT_ID.fullmatch(original):
+        original = _token_original(token)
+    if not PROJECT_ID.fullmatch(original):
         raise ValueError("回收站条目的原始项目编号异常，未作修改。")
     return source, original
 
@@ -224,7 +247,10 @@ def list_trash(root):
                 raw_title = meta.get("title")
             title = clean_title(raw_title)
             deleted = meta.get("deletedAt") if isinstance(meta.get("deletedAt"), str) else datetime.fromtimestamp(source.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
-            rows.append(dict(token=source.name, id=str(meta.get("originalId") or source.name), title=title, deletedAt=deleted))
+            original = meta.get("originalId")
+            if not isinstance(original, str) or not PROJECT_ID.fullmatch(original):
+                original = _token_original(source.name)
+            rows.append(dict(token=source.name, id=original, title=title, deletedAt=deleted))
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return sorted(rows, key=lambda row: (row["deletedAt"], row["token"]), reverse=True)
@@ -263,12 +289,17 @@ def trash(root, pid):
             raise ValueError("项目已不在书房中，或已经移入回收站。未重复操作。")
         project = _real_directory(active[pid], root)
         folder = trash_root(root, create=True)
-        token = pid
-        if (folder / token).exists():
-            token = pid + "--" + uuid4().hex[:10]
-        target = folder / token
-        if _is_link(target):
-            raise ValueError("回收站目标路径异常，未移动项目。")
+        # A Trash admission is single-use, not the stable project id. Even
+        # after restore/purge and another move, an old confirmation names a
+        # different, absent directory and is rejected as stale. The embedded
+        # id remains only a metadata-free recovery fallback.
+        for _ in range(8):
+            token = pid + "--" + uuid4().hex
+            target = folder / token
+            if not target.exists() and not _is_link(target):
+                break
+        else:
+            raise ValueError("无法生成独立的回收站条目编号，项目仍在书房中，没有移动或删除任何内容。")
         try:
             os.rename(project, target)
         except OSError as exc:
