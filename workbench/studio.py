@@ -55,7 +55,8 @@ def view(project, data):
                 request=data.get("request",""), end=data["schedule"]["end"],
                 roadmap=roadmap(*planner.milestones(data,today),data=data,today=today),today=today.isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
-                records=data.get("evidence",{}).get(kind,""))
+                records=data.get("evidence",{}).get(kind,""),
+                firstAction=planner.first_action(data,today,steps=steps,done=done))
 
 
 def replay_csv(source,meta):
@@ -174,7 +175,8 @@ def action(root, cmd, payload):
         brief=j.intake(raw)
         has_series=planner.has_data({"request":raw,"brief":brief})
         if cmd=="suggest":
-            return dict(hasSeries=has_series,stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
+            return dict(hasSeries=has_series,materials=planner.material_status({"request":raw,"brief":brief}),
+                        stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
     if cmd in ("create","save"):
         stage,kind=payload["stage"],payload["kind"]
         if stage not in j.STAGES or kind not in j.KINDS:

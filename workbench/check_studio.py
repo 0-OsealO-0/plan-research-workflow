@@ -337,7 +337,10 @@ def three_paths(folder,url,shots=None):
             page.locator("#projects button").filter(has_text=name).first.click()
             page.wait_for_selector("#draft")
             assert page.input_value("#draft")==body
-            assert not page.is_visible("#welcome")
+            # A reopened project starts with one guided action; saving a draft
+            # must not make the newcomer's next step disappear.
+            assert page.is_visible("#welcome")
+            assert page.locator("#goFirst").inner_text().strip()
             if name=="数据":
                 page.click("#ledger summary")
                 page.click("#audit")

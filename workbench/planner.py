@@ -126,18 +126,6 @@ ASSUMPTIONS = [
     "短期限会压缩阶段时间与交稿前缓冲；重新打开旧项目不会清空已有进度或自定义任务。",
 ]
 
-# Raw description events are deliberately explicit. Possession/completed-work
-# wording is recognized by journey.existing_material; these patterns cover
-# data that has arrived without “有”. Future plans and questions do not count.
-_DATA_EVENTS = (
-    r"(?:实验|原始|有效|可用|课程)?数据(?:已经|已)?(?:出来|拿到|到手|收齐|收集好|采集好|整理好)(?:了)?",
-    r"(?:实验|研究|分析)?结果(?:已经|已)?出来(?:了)?",
-    r"(?:已经|已)(?:采集|收集|导出|记录|取得|拿到)(?:了|到)?(?:一些|一份|一批|部分|实验|原始|有效|可用|课程|现成)?(?:数据|结果)",
-    r"csv",
-)
-_NO_DATA_RESULTS = ("检索结果", "搜索结果", "筛选结果", "阅读结果")
-
-
 def deadline(raw, start):
     text = re.sub(r"(上午|下午|晚上)?(\d{1,2}点)?前?$", "", raw.strip())
     offsets = {"今天":0, "今晚":0, "明天":1, "明早":1, "明晚":1, "后天":2}
@@ -188,47 +176,24 @@ def _policy(kind):
 
 def has_data(data):
     """Whether the user explicitly reports existing experimental data/results."""
-    brief = data.get("brief", {}) or {}
-    material = brief.get("material", "") or ""
-    if any(word in material for word in ("数据", "csv", "CSV")):
-        return True
-    if "结果" in material and not any(word in material for word in _NO_DATA_RESULTS):
-        return True
-    request = data.get("request", "") or ""
-    reported = journey.existing_material(request)
-    if any(word in reported.lower() for word in ("数据", "csv", "结果")):
-        if not any(word in reported for word in _NO_DATA_RESULTS):
-            return True
-    text=(request+"\n"+material).lower()
-    for pattern in _DATA_EVENTS:
-        for match in re.finditer(pattern,text,re.I):
-            before=journey._clause_before(text,match.start())
-            if journey._NEGATIVE_OR_FUTURE.search(before):
-                continue
-            if pattern == r"csv":
-                # A format/tool name alone is not evidence that data exists.
-                # Require an explicit possession or completed acquisition.
-                if not re.search(r"(?:已有|有了|我有|现在有|目前有|手上有|手头有|手里有|已导出|已经导出|已下载|已经下载|已采集|已经采集)$",before):
-                    continue
-            tail=text[match.end():match.end()+8]
-            if re.match(r"^了?(?:再|就|才|之后|以后|后|吗|呢|嘛|[?？])",tail):
-                continue
-            if match.group(0).startswith("结果") and before.endswith(("检索","搜索","筛选","阅读")):
-                continue
-            if re.match(r"^检索|^搜索|^筛选|^阅读",text[match.start():]):
-                continue
-            return True
-    return False
+    return journey.data_status(data) == "yes"
 
 
 def has_draft(data):
     """Whether the user explicitly reports an existing draft, not its absence."""
-    brief = data.get("brief", {}) or {}
-    material = brief.get("material", "") or ""
-    if "初稿" in material or "草稿" in material:
-        return True
-    reported=journey.existing_material(data.get("request", "") or "")
-    return "初稿" in reported or "草稿" in reported
+    return journey.draft_status(data) == "yes"
+
+
+def draft_status(data):
+    return journey.draft_status(data)
+
+
+def data_status(data):
+    return journey.data_status(data)
+
+
+def material_status(data):
+    return journey.material_status(data)
 
 
 def _reviewing(data):
@@ -294,6 +259,58 @@ def plan(data, today):
         if str(i) in custom:
             steps[i]=tuple(custom[str(i)])
     return steps, dates, done
+
+
+def first_action(data, today=None, steps=None, done=None):
+    """The single first action shared by preview, creation and reopening.
+
+    `target` describes the real destination, not just a label: word opens the
+    one preview/confirm importer, csv reveals and focuses the local CSV input,
+    and text places the caret in the current research notebook. A reviewer can
+    therefore test the same structured instruction the student sees.
+    """
+    if today is None:
+        today = date.today()
+    if steps is None or done is None:
+        steps, _, done = plan(data, today)
+    stage = data["stage"]
+    kind = data.get("kind", "课程报告")
+    def action(target, label, tip):
+        return {"target": target, "label": label, "tip": tip}
+    # This is exactly the planner's existing-draft track. Selecting another
+    # active stage does not silently turn an existing draft back into a blank
+    # one; outcome is the exception because it plans presentation, not writing.
+    if _reviewing(data):
+        return action("word", "导入已有初稿",
+            "你提到已有初稿。先导入 Word 预览，确认后才会写入当前正文。也可以先在正文里继续修改已有内容。")
+    draft = draft_status(data) if stage == "write" else "unknown"
+    if stage == "write":
+        if draft == "partial":
+            return action("text", "接着写正文",
+                "你已写了部分内容，但还没有完整初稿。已写的内容会保留，先接着补一句你最想回答的问题。")
+        if draft == "absent":
+            return action("text", "写第一句",
+                "先从零写第一句，说清你想回答的问题。暂时不用准备 Word 文件。")
+        return action("text", "写第一句",
+            "还没说明是否有初稿。可以先从第一句写起；如果已有完整初稿，再导入 Word 预览。")
+    if stage == "experiment":
+        if kind == "文献综述":
+            return action("text", "核对文献中的证据",
+                "文献综述不要求重新做实验或导入 CSV。先打开研究笔记，记下一条来源、方法与结论。")
+        state = data_status(data)
+        if state == "yes":
+            return action("csv", "导入已有数据",
+                "你提到已有数据。先核对观测列和单位；移动平均适合按时间或顺序排列的数值序列，确认后才开始本地分析。")
+        if state == "absent":
+            return action("text", "记录实验设想",
+                "你提到还没有实验数据，先不用导入 CSV。打开研究笔记，写下想改变的条件、要观察的结果和怎么测量。")
+        return action("text", "记录实验设想",
+            "先打开研究笔记写下实验设想。如果其实已有数据，保存后切回实验阶段也可以导入 CSV。")
+    if stage == "outcome":
+        return action("text", "整理成果",
+            "先打开研究笔记，写下你已经完成的工作、掌握的证据和还不确定的部分，再准备展示。")
+    return action("text", "记下第一条观察" if stage == "explore" else "开始记录",
+        "打开研究笔记，写下一个你真正遇到的现象或想法；先把已有材料和最想弄清的一件事记下来。")
 
 
 def _stage_title(stage, kind, data_exists):
@@ -670,4 +687,6 @@ def preview(stage,kind,end,start,today,request="",material=""):
             "dates":[day.isoformat() if day else None for day in dates],
             "today":today.isoformat(),
             "policy":policy_explain(data,today),"assumptions":list(ASSUMPTIONS),
-            "warnings":warnings(data,today)}
+            "warnings":warnings(data,today),
+            "firstAction":first_action(data,today,steps=steps),
+            "materials":material_status(data)}

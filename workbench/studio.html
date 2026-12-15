@@ -312,15 +312,6 @@ on('tryIdea',()=>startTrial('idea'))
 on('tryData',()=>startTrial('data'))
 on('tryDraft',()=>startTrial('draft'))
 on('more',topics);on('change',home);on('back',home)
-let hasSeries=false
-function firstMove(stage,raw){
- if(stage==='experiment'&&!hasSeries)return ['先写下想改变的条件和要观察的结果。','记录实验设想','text']
- if(stage==='experiment')return ['先核对观测列和单位。移动平均适合按时间或顺序排列的数据。','准备导入数据','csv']
- if(stage==='write'&&/初稿|文稿|已有.*论文|Word/i.test(raw))return ['导入 Word 后先预览，确认后才会替换正文。','选择 Word 文稿','word']
- if(stage==='write')return ['先在正文里写一句话，说清你想回答的问题。','写第一句','text']
- if(stage==='explore')return ['先记下一个你能观察到的现象，再想想要改变哪个条件。','记下观察','text']
- return ['先写下手头已有的材料，以及你最想弄清的一件事。','开始记录','text']
-}
 function showRoadmap(box,plan,kind,withSteps=false){
  box.replaceChildren()
  const title=document.createElement('b')
@@ -388,55 +379,57 @@ function showRoadmap(box,plan,kind,withSteps=false){
 let previewSeq=0
 async function previewDates(){
  const seq=++previewSeq,box=el('previewDates')
- box.textContent='正在计算日期…'
+ box.textContent='正在计算日期…';el('firstPreview').textContent='正在准备第一步…'
  try{
    const result=await api('roadmap',{stage:el('stage').value,kind:el('kind').value,end:el('due').value,raw:el('require').value})
-   if(seq===previewSeq)showRoadmap(box,result,el('kind').value,true)
- }catch(e){if(seq===previewSeq)box.textContent='日期计算失败，请检查交付日。'}
+   if(seq===previewSeq){
+    showRoadmap(box,result,el('kind').value,true)
+    el('firstPreview').textContent='建好项目后　'+result.firstAction.label+'。'+result.firstAction.tip
+   }
+  }catch(e){if(seq===previewSeq){box.textContent='日期计算失败，请检查交付日。';el('firstPreview').textContent='请先检查交付日，再确认第一步。'}}
 }
 el('due').oninput=el('kind').onchange=previewDates
-el('stage').onchange=()=>{
- previewDates()
- el('firstPreview').textContent='建好项目后　'+firstMove(el('stage').value,el('require').value)[0]
-}
+el('stage').onchange=previewDates
 on('start',async()=>{
  const raw=el('raw').value.trim()
  if(!raw){requestAnimationFrame(()=>el('topics').querySelector('button')?.focus());note('可以先选一个问题');return}
- const p=await api('suggest',{raw})
- hasSeries=p.hasSeries
- el('require').value=raw;el('stage').value=chosenTopic===raw?'explore':p.stage
+  const p=await api('suggest',{raw})
+  el('require').value=raw;el('stage').value=chosenTopic===raw?'explore':p.stage
  el('kind').value=p.stage==='experiment'&&p.kind==='课程报告'&&!/课程报告|课程论文/.test(raw)?'实验报告':p.kind
  el('due').value=p.end;el('stage').onchange();el('title').value=raw.slice(0,30)
  el('stageNote').textContent=Object.values(p.brief).filter(Boolean).join('　·　')
  page('confirm')
 })
-on('create',async()=>{
- const result=await api('create',{profile:selection,raw:el('require').value,title:el('title').value,stage:el('stage').value,kind:el('kind').value,end:el('due').value})
- el('raw').value='';chosenTopic=null;clearProfile();render(result)
- const [tip,label,action]=firstMove(result.stage,el('require').value)
- el('firstTip').textContent=tip
- el('goFirst').textContent=label
- el('welcome').hidden=false
- el('goFirst').onclick=()=>{
-  el('welcome').hidden=true
-  if(action==='word')el('load').click()
-  else if(action==='csv'){
-   el('dataset').value='csv';el('dataset').onchange()
-   el('lab').click()
-   el('upload').scrollIntoView({block:'center'})
-  }else el('writerJump').click()
- }
- el('dismissTip').onclick=()=>el('welcome').hidden=true
-})
+ on('create',async()=>{
+  const result=await api('create',{profile:selection,raw:el('require').value,title:el('title').value,stage:el('stage').value,kind:el('kind').value,end:el('due').value})
+  el('raw').value='';chosenTopic=null;clearProfile();render(result)
+  el('welcome').hidden=false
+ })
+function armFirst(d){
+  const action=d.firstAction
+  el('firstTip').textContent=action.tip
+  el('goFirst').textContent=action.label
+  el('goFirst').onclick=()=>{
+   el('welcome').hidden=true
+   if(action.target==='word')el('load').click()
+   else if(action.target==='csv'){
+    el('dataset').value='csv';el('dataset').onchange()
+    tab('lab')
+    el('upload').scrollIntoView({block:'center'});el('csv').focus()
+   }else el('writerJump').click()
+  }
+  el('dismissTip').onclick=()=>el('welcome').hidden=true
+}
 function progress(){
  const n=doc.done.filter(Boolean).length
  el('count').textContent='研究进度　'+n+' / 4';el('meter').value=n
  el('today').textContent=n===4?'本阶段已完成':doc.steps[doc.done.indexOf(false)][0]
 }
 function render(d){
- el('goFirst').hidden=false;el('dismissTip').textContent='稍后再做'
- el('welcome').hidden=true
- resetTools()
+  el('goFirst').hidden=false;el('dismissTip').textContent='稍后再做'
+  el('welcome').hidden=false
+  armFirst(d)
+  resetTools()
  el('ledger').hidden=d.stage!=='write';el('ledger').open=false;clearLedger()
  clearPacket()
  el('standards').open=false;el('notes').parentElement.open=false
