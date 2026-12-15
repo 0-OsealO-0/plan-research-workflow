@@ -184,7 +184,7 @@ on('record',async()=>{
  const lines=measurements().map(([name,v,u])=>name+el('metric').value+'='+v+u)
  if(doc.stage!=='write'){
   el('phase').value='write'
-  el('format').value='实验报告'
+  el('format').value=doc.kind
   try{await save(true)}catch(error){
    el('phase').value=doc.stage;el('format').value=doc.kind
    throw error

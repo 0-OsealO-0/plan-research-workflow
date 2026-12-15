@@ -434,7 +434,7 @@ def workspace(ui):
         active=next((i for i,v in enumerate(done) if not v),None)
         for i,((action_text,standard),target) in enumerate(zip(steps,dates)):
             flags[i].set(done[i])
-            stamp=target.strftime("%m/%d") if target else f"第{i+1}步"
+            stamp=target.isoformat() if target else f"第{i+1}步"
             if target and target<today and not done[i]:
                 stamp+=" 已过期"
             checks[i].configure(text=f"{stamp}    {action_text}\n{standard}",

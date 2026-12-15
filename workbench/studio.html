@@ -88,6 +88,11 @@ progress{accent-color:var(--ink)}
 .trialRoutes button:hover{background:#fff7e9}
 .trialRoutes small{display:block;margin-top:6px}
 @media(max-width:780px){#trial{margin:12px 6px;padding:12px}.trialRoutes{grid-template-columns:1fr}}
+.roadmap{margin:16px 0;padding:14px;background:#f3f6f3;border-radius:12px;font-size:14px}
+.roadmap div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #dce5df}
+.roadmap time{font-variant-numeric:tabular-nums}
+.roadmap small{display:block;margin-top:9px;color:#526963}
+.roadmap div:last-of-type{color:var(--rust);font-weight:bold}
 </style>
 <header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#143f40"/><circle cx="14" cy="12" r="3.3" fill="#ffa878"/><path d="M6 26 15 18 21 23 30 12 35 19M9 31 15 26 21 31 30 20 34 26" fill="none" stroke="#fff8e6" stroke-width="2.2" stroke-linejoin="round"/></svg><strong>研迹</strong><small>YANJI　 /　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
@@ -111,8 +116,8 @@ progress{accent-color:var(--ink)}
 <div id="shelf"><div id="recent"><h2>继续上次的研究</h2><div id="projects" class="list"></div></div>
 <div id="ideas"><div class="row"><h2>没想法？挑一个问题试试</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
 <section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认第一步</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
-<div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>目标日期<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>文稿类型<select id="kind"></select></label></div>
-<p id="firstPreview"></p><p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
+<div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>最终交付日<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>最终文稿（可提前选择）<select id="kind"></select></label></div>
+<p id="firstPreview"></p><div class="roadmap" id="previewDates" aria-live="polite"></div><p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
 <section id="workspace" hidden><div class="row"><h1 id="worktitle"></h1><span class="spacer"></span><button id="bridge">导出给先见</button><button id="save" class="main">保存进度</button></div>
 <div id="welcome" class="row" hidden><div><b>第一步</b><div id="firstTip"></div></div><span class="spacer"></span><button class="main" id="goFirst"></button><button id="dismissTip">稍后再做</button></div>
 <div class="box" id="bridgePane" hidden><h3>准备先见交接文件</h3>
@@ -123,8 +128,8 @@ progress{accent-color:var(--ink)}
 <div class="row"><button id="seePacket">核对内容</button><button id="closePacket">收起</button></div>
 <pre style="white-space:pre-wrap;overflow-wrap:anywhere" id="packetView"></pre>
 <button class="main" id="getPacket" hidden>下载交接文件</button></div>
-<div class="row bar"><select id="phase" aria-label="阶段"></select><select id="format" aria-label="文体"></select><span class="spacer"></span><label>目标日期 <input type="date" id="deadline"></label></div>
-<button id="writerJump">跳到正文</button><div class="grid"><aside class="box"><b class="tag" id="count"></b><h2 id="today"></h2><progress max="4" value="0" id="meter"></progress><div id="steps"></div>
+<div class="row bar"><select id="phase" aria-label="阶段"></select><select id="format" aria-label="文体"></select><span class="spacer"></span><label>最终交付日 <input type="date" id="deadline"></label></div>
+<button id="writerJump">跳到正文</button><div class="grid"><aside class="box"><b class="tag" id="count"></b><h2 id="today"></h2><progress max="4" value="0" id="meter"></progress><div id="steps"></div><div class="roadmap" id="deliveryDates"></div>
 <details id="personalize"><summary>调整我的计划</summary>
 <label>未完成的步骤<select id="milestone"></select></label>
 <label>具体行动<input id="taskName" maxlength="36"></label>
@@ -261,7 +266,7 @@ async function startTrial(route){
   data:['平滑能消除噪声吗','experiment','已有数据，比较不同窗口对模拟信号的平滑效果。','信号里人为加了噪声。点「运行比较」，看看哪组最接近原始信号。RMSE 越小，误差越小。'],
   draft:['找出抄错的数字','write','核对合成课程报告的数字。','点「交稿检查」，对照「课程要求与实验记录」修改原句。再检查一次，看看提示是否消失。']
  }[route]
- const project=await api('create',{title:'练习 · '+title,stage,kind:'课程报告',raw,end:''})
+ const project=await api('create',{title:'练习 · '+title,stage,kind:route==='data'?'实验报告':'课程报告',raw,end:''})
  render(project)
  if(route==='draft'){
   el('draft').value='## 观察方法\n同一设备在教室后排做了三次模拟测试。\n\n## 结果\n平均延迟为21ms。\n\n## 局限\n仅为练习数据，不能推断真实网络表现。'
@@ -293,8 +298,30 @@ function firstMove(stage,raw){
  if(stage==='explore')return ['先记下一个你能观察到的现象，再想想要改变哪个条件。','记下观察','text']
  return ['先写下手头已有的材料，以及你最想弄清的一件事。','开始记录','text']
 }
+function showRoadmap(box,plan,kind){
+ box.replaceChildren()
+ const title=document.createElement('b')
+ title.textContent=kind+' · 交付计划'
+ box.append(title)
+ for(const [label,day] of plan.marks){
+  const row=document.createElement('div'),stamp=document.createElement('time')
+  stamp.textContent=day;row.append(label,stamp);box.append(row)
+ }
+ const msg=document.createElement('small')
+ msg.textContent=plan.message;box.append(msg)
+}
+let previewSeq=0
+async function previewDates(){
+ const seq=++previewSeq,box=el('previewDates')
+ box.textContent='正在计算日期…'
+ try{
+  const result=await api('roadmap',{stage:el('stage').value,end:el('due').value})
+  if(seq===previewSeq)showRoadmap(box,result,el('kind').value)
+ }catch(e){if(seq===previewSeq)box.textContent='日期计算失败，请检查交付日。'}
+}
+el('due').oninput=el('kind').onchange=previewDates
 el('stage').onchange=()=>{
- el('kind').disabled=el('stage').value!=='write'
+ previewDates()
  el('firstPreview').textContent='建好项目后　'+firstMove(el('stage').value,el('require').value)[0]
 }
 on('start',async()=>{
@@ -303,7 +330,8 @@ on('start',async()=>{
  const p=await api('suggest',{raw})
  hasSeries=p.hasSeries
  el('require').value=raw;el('stage').value=chosenTopic===raw?'explore':p.stage
- el('kind').value=p.kind;el('stage').onchange();el('due').value=p.end;el('title').value=raw.slice(0,30)
+ el('kind').value=p.stage==='experiment'&&p.kind==='课程报告'&&!/课程报告|课程论文/.test(raw)?'实验报告':p.kind
+ el('due').value=p.end;el('stage').onchange();el('title').value=raw.slice(0,30)
  el('stageNote').textContent=Object.values(p.brief).filter(Boolean).join('　·　')
  page('confirm')
 })
@@ -347,13 +375,14 @@ function render(d){
  el('draft').value=d.text;words();renderSteps(d)
 }
 function renderSteps(d){
+ showRoadmap(el('deliveryDates'),d.roadmap,d.kind)
  el('personalize').open=false
  el('personalize').hidden=d.done.every(Boolean)
  progress()
  el('steps').replaceChildren()
  d.steps.forEach(([a,b],i)=>{
   const row=document.createElement('label'),check=document.createElement('input'),span=document.createElement('span'),small=document.createElement('small')
-  check.type='checkbox';check.checked=d.done[i];span.textContent=a;small.textContent=(d.dates[i]?d.dates[i].slice(5)+'　':'')+b
+  check.type='checkbox';check.checked=d.done[i];span.textContent=a;small.textContent=(d.dates[i]?(d.dates[i]<d.today&&!d.done[i]?'计划已过 · ':'建议完成 ')+d.dates[i]+'　':'')+b
   check.onchange=()=>{d.done[i]=check.checked;progress();modified();refreshOptions();progressChanged()}
   span.append(small);row.append(check,span);el('steps').append(row)
  })

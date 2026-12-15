@@ -52,10 +52,17 @@ def deadline(raw, start):
         delta = day - start.weekday()
         weeks = {"下下":2, "下":1, "这":0, "本":0, None:int(delta<0)}
         return start + timedelta(days=delta + 7*weeks[m[1]])
+    def digits(match):
+        a,sep,b=match[0].partition("十")
+        value=lambda c:"零一二三四五六七八九".index(c) if c else 0
+        return str((value(a) or 1)*10+value(b) if sep else value(a))
+    text=re.sub(r"[一二三四五六七八九]?十[一二三四五六七八九]?|[一二三四五六七八九]",digits,text)
     m = re.fullmatch(r"(?:(20\d\d)年)?(\d{1,2})月(\d{1,2})[日号]?", text)
     try:
         if m:
-            return date(int(m[1] or start.year), int(m[2]), int(m[3]))
+            month=int(m[2])
+            year=int(m[1]) if m[1] else start.year+int(month<start.month)
+            return date(year,month,int(m[3]))
         return date.fromisoformat(text)
     except ValueError:
         return None
@@ -73,17 +80,67 @@ def create(brief, today):
     return {"start":today.isoformat(), "end":end.isoformat() if end else "", "progress":{}}
 
 
+# A project deadline spans later phases too. Values are suggested completion
+# dates, not prerequisites for starting the next task.
+EARLY = {"explore":("确定小课题",15,5), "idea":("确定可检验的假设",20,7),
+         "read":("整理文献依据",45,35), "experiment":("完成实验与记录",60,60)}
+
+
+def timeline(stage,start,end,today):
+    if not end:
+        return [],"未设交付日，按步骤推进即可。"
+    if end<today:
+        return [],"交付日 "+end.isoformat()+" 已过，请核对年份或调整日期。"
+    start=min(start,today)
+    days=(end-start).days
+    left=(end-today).days
+    if not left:
+        return [("今天交付",end)],"今天截止。优先核对最低要求，保留提交凭证。"
+    def at(percent):
+        return start+timedelta(days=days*percent//100)
+    marks=[]
+    if stage in EARLY:
+        title,pct,cap=EARLY[stage]
+        # Long projects should still start with a prompt first decision.
+        early=start+timedelta(days=min(cap,days*pct//100))
+        marks.append((title,early))
+        if stage in ("explore","idea"):
+            marks.append(("收集材料与证据",at(55)))
+    elif stage=="write":
+        marks.append(("明确要求与提纲",at(30)))
+    marks += [("完成预演" if stage=="outcome" else "完成初稿",at(80)),
+              ("核对并提交",end-timedelta(days=1)),("最终截止",end)]
+    if left<4:
+        message="时间紧，部分步骤需同日完成。请优先缩小范围。"
+    else:
+        message="按自然日倒排，建议提前一天提交。"
+    return marks,message
+
+
+def milestones(data,today):
+    schedule=initialize(data,today)
+    start=date.fromisoformat(schedule["start"])
+    end=date.fromisoformat(schedule["end"]) if schedule["end"] else None
+    return timeline(data["stage"],start,end,today)
+
+
 def plan(data, today):
     schedule = initialize(data, today)
     stage = data["stage"]
     key = data["kind"] if stage=="write" else stage
     done = schedule["progress"].setdefault(key,[False]*4)
-    start = date.fromisoformat(schedule["start"])
-    end = date.fromisoformat(schedule["end"]) if schedule["end"] else None
-    dates = [None]*4
-    if end:
-        span = max(0,(end-start).days)
-        dates = [end-timedelta(days=span*(100-p)//100) for p in (0,35,80,100)]
+    start=min(date.fromisoformat(schedule["start"]),today)
+    marks,_=milestones(data,today)
+    dates=[None]*4
+    if marks:
+        if len(marks)==1:
+            dates=[today]*4
+        elif stage in EARLY:
+            finish=marks[0][1]
+            dates=[start+timedelta(days=(finish-start).days*p//100) for p in (0,35,70,100)]
+        else:
+            dates=[start,start+timedelta(days=(marks[-1][1]-start).days*30//100),
+                   marks[-3][1],marks[-2][1]]
     steps = STEPS[stage].copy()
     if stage=="write":
         brief = data.get("brief",{})

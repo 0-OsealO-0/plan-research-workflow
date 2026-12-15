@@ -64,7 +64,10 @@ def check(root):
         legacy["stage"]=code
         steps,dates,done=planner.plan(legacy,start+timedelta(days=4))
         assert len(steps)==4 and dates==sorted(dates)
-        assert dates[0]==start and dates[-1]==start+timedelta(days=14)
+        assert dates[0]==start and dates[-1]<start+timedelta(days=14)
+        marks,_=planner.milestones(legacy,start)
+        assert marks[-1][1]==start+timedelta(days=14)
+        assert dates[-1]==marks[0 if code in planner.EARLY else -2][1]
 
     for sentence, stage, due in json.loads(Path(__file__).with_name("intake_cases.json").read_text("utf8")):
         assert (j.suggest(sentence),j.intake(sentence)["due"]) == (stage,due), sentence

@@ -37,13 +37,17 @@ def projects(root):
             if p.is_file() and p.parent.resolve().parent == root.resolve()}
 
 
+def roadmap(marks,message):
+    return dict(marks=[[label,day.isoformat()] for label,day in marks],message=message)
+
+
 def view(project, data):
     steps, dates, done = planner.plan(data,date.today())
     kind = data["kind"]
     return dict(id=project.name, title=lab.read(project/"project.json")["title"],
                 rev=revision(project/"journey.json"), stage=data["stage"], kind=kind,
                 request=data.get("request",""), end=data["schedule"]["end"],
-                steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
+                roadmap=roadmap(*planner.milestones(data,date.today())),today=date.today().isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
                 records=data.get("evidence",{}).get(kind,""))
 
@@ -135,6 +139,9 @@ def ledger(project,data,payload):
 
 def action(root, cmd, payload):
     today=date.today()
+    if cmd=="roadmap":
+        end=date.fromisoformat(payload["end"]) if payload.get("end") else None
+        return roadmap(*planner.timeline(payload["stage"],today,end,today))
     if cmd=="profile":
         return dict(fields=j.FIELDS,values=j.profile(payload))
     if cmd=="recommend":
@@ -241,7 +248,7 @@ def action(root, cmd, payload):
     if data["stage"]=="write":
         data.setdefault("briefs",{})[data["kind"]]=payload["brief"]
         data.setdefault("evidence",{})[data["kind"]]=payload["records"]
-    if end!=data["schedule"]["end"]:
+    if end!=data["schedule"]["end"] or stage!=data["stage"]:
         data["schedule"].update(start=today.isoformat(),end=end)
     if version!=revision(path):
         raise ValueError("保存期间项目发生变化，请复制草稿后重新打开")
