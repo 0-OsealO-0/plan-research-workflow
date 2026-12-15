@@ -226,7 +226,7 @@ def check(root, url, shots):
         b.close()
 
 
-def three_paths(folder,url):
+def three_paths(folder,url,shots=None):
     """Separate synthetic projects, from intake through reopen and DOCX export."""
     cases=[
         ("新手", "两周后交课程报告，还没选题", "write"),
@@ -259,6 +259,14 @@ def three_paths(folder,url):
                 page.fill("#windows","1,3")
                 page.fill("#unit","V")
                 page.click("#run")
+                page.wait_for_selector("#delta:has-text('基准为零')")
+                page.select_option("#baseline","1")
+                assert "降低100%" in page.inner_text("#delta")
+                if shots:
+                    page.locator("#results").screenshot(path=str(shots/"compare.png"))
+                page.select_option("#metric","输出均值")
+                assert "%" not in page.inner_text("#delta")
+                page.select_option("#metric","RMSE")
                 page.click("#record")
                 page.wait_for_selector("#records")
                 assert page.input_value("#format")=="实验报告"
@@ -283,6 +291,11 @@ def three_paths(folder,url):
                 page.locator("#draft").evaluate("e=>e.setSelectionRange(5,e.value.length)")
                 page.click("#linkClaim")
                 page.wait_for_selector("#claims:has-text('待核查')")
+                page.click("#diagnose")
+                page.wait_for_selector("#report:has-text('1 条需复核')")
+                page.get_by_text("定位原句",exact=True).click()
+                assert page.locator("#draft").evaluate("e=>e.value.slice(e.selectionStart,e.selectionEnd)")=="1 点RMSE为0V。"
+                page.get_by_text("去核对证据",exact=True).click()
                 page.locator("#claims button").first.click()
                 page.wait_for_selector("#claims:has-text('本人已核对')")
                 page.fill("#draft",body.replace("0V","9V"))
@@ -319,8 +332,13 @@ def three_paths(folder,url):
                 page.wait_for_selector("#claims:has-text('证据失效')")
                 assert page.locator("#claims button").count()==1
                 assert page.input_value("#draft")==body
-            with page.expect_download() as download:
                 page.click("#download")
+                page.wait_for_selector("#report:has-text('证据失效')")
+                page.wait_for_selector("#exportAnyway")
+                if shots:
+                    page.locator("#report").screenshot(path=str(shots/"preflight.png"))
+            with page.expect_download() as download:
+                page.click("#exportAnyway" if name=="数据" else "#download")
             dest=folder/(name+".docx")
             download.value.save_as(dest)
             assert manuscript_io.load(dest)[0].strip()==body
@@ -340,7 +358,7 @@ if __name__=="__main__":
         Thread(target=http.serve_forever,daemon=True).start()
         try:
             check(Path(folder),"http://"+http.local,Path(sys.argv[1]) if len(sys.argv)>1 else None)
-            three_paths(Path(folder),"http://"+http.local)
+            three_paths(Path(folder),"http://"+http.local,Path(sys.argv[1]) if len(sys.argv)>1 else None)
         finally:
             http.shutdown()
     print("studio OK")

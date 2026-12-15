@@ -128,7 +128,7 @@ def check(text,brief):
     names=dict(min="至少",max="至多",refs="最低参考篇数",sections="要求章节",target="目标字数（仅提示）")
     parsed="；".join(f"{names[k]} {v}" for k,v in rules.items()) or "未识别硬性要求，请人工核对"
     return (f"正文约 {count} 字 · 标题 {len(sections)} · 参考编号 {len(set(ids))}\n"
-            f"识别结果　{parsed}\n\n"+"\n".join(issues or ["本次规则未发现缺项"])+
+            f"识别结果　{parsed}\n\n"+"\n".join(issues or ["仅按已识别的格式与篇幅要求检查，未发现缺项"])+
             "\n\n正文按汉字和连续英文数字串估算，不含标题、编号引文和参考文献区。仅核对结构与数字编号，不核实文献真实性或论证。")
 
 

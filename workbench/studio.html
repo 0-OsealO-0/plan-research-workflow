@@ -21,6 +21,11 @@
 #turns section label,#continuity>label{display:flex;gap:7px;align-items:flex-start}
 #turns details{margin:4px 0}#turns button{font-size:13px;padding:5px 9px}
 #turns pre{max-height:158px}#scopeHint{color:#78402c;font-size:13px}
+#report .reviewIssue{padding:10px 14px;border-left:3px solid #b45834;background:#fff;margin:12px 0}
+.reviewIssue p{margin:0 0 8px}
+#exportAnyway{border:1px solid #647983}
+#compareBox{border-top:1px solid #ccd8dc;padding-top:12px}
+#delta{font-variant-numeric:tabular-nums}
 </style>
 <header><img src="/mark.png" alt=""><strong>研迹</strong><small>YANJI　/　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
@@ -64,7 +69,9 @@
 <select id="dataset" aria-label="数据来源"><option value="demo">合成信号 · 练习用</option><option value="csv">自己的 CSV</option></select>
 <div id="upload" hidden><input type="file" id="csv" accept=".csv"><p id="rows"></p><div class="row"><label>观测列 <select id="column"></select></label><label>参考列 <select id="reference"></select></label><label>单位 <input id="unit" size="6" maxlength="16"></label></div></div>
 <div class="row"><label>窗宽 <input id="windows" value="1,3,5,7,11" size="15"></label><button id="run" class="main">运行比较</button></div>
-<select id="runs" aria-label="历史实验"></select><div id="results" hidden><p id="origin" class="sub"></p><select id="metric" aria-label="指标"></select><div id="chart"></div><p id="interpret"></p><button id="record">加入实验记录</button> <button id="discuss">带此指标请教导师</button></div></div>
+<select id="runs" aria-label="历史实验"></select><div id="results" hidden><p id="origin" class="sub"></p><select id="metric" aria-label="指标"></select><div id="chart"></div><p id="interpret"></p>
+<div id="compareBox"><label>比较基准 <select id="baseline"></select></label>
+<p id="delta" aria-live="polite" style="white-space:pre-line;overflow-wrap:anywhere"></p></div><button id="record">加入实验记录</button> <button id="discuss">带此指标请教导师</button></div></div>
 <div id="mentorPane" class="pane" hidden><h3 id="advice"></h3><p id="standard"></p>
 <select id="mode" aria-label="导师模式"><option>今天怎么做</option><option>帮我选题</option><option>核对文献</option><option disabled>解读实验</option></select><p id="offline"></p>
 <div id="continuity" hidden>
@@ -261,11 +268,23 @@ for(const k of ['phase','format','deadline'])el(k).onchange=()=>guard(async()=>{
  try{await save(true)}catch(e){el('phase').value=doc.stage;el('format').value=doc.kind;el('deadline').value=doc.end;throw e}
 })
 on('save',()=>save())
-on('diagnose',async()=>{await save();el('report').textContent=await api('review',snapshot());el('report').hidden=false})
+on('diagnose',()=>preflight(false))
 on('download',async()=>{
+ try{
+  if(doc.stage==='write'&&await preflight(true))return
+ }catch(error){
+  const report=el('report')
+  report.textContent='检查未完成，未确认保存状态。可先导出当前正文，保留手头的修改。'
+  offerWordCopy(report,'导出当前正文副本')
+  report.hidden=false
+  throw error
+ }
+ await downloadWord()
+})
+async function downloadWord(){
  const blob=await api('export',{text:el('draft').value}),link=document.createElement('a')
  link.href=URL.createObjectURL(blob);link.download=doc.title+'.docx';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000)
-})
+}
 el('load').onclick=()=>el('file').click()
 el('file').onchange=()=>guard(async()=>{
  const file=el('file').files[0];if(!file)return

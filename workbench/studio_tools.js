@@ -115,14 +115,36 @@ function seriesView(){
  metric.replaceChildren()
  for(const k of Object.keys(run.metrics[0]))metric.add(new Option(k,k))
  if(run.metrics[0].RMSE)metric.value='RMSE'
+ el('baseline').replaceChildren(...measurements().map(([name],i)=>new Option(name,i)))
+ el('compareBox').hidden=run.groups.length<2
  plot()
 }
 function measurements(){
  const run=experiments[el('runs').selectedIndex],k=el('metric').value
  return run.metrics.map((m,i)=>[Object.entries(run.groups[i]).map(([n,v])=>n==='window'?v+' 点':n+'='+v).join(' '),m[k].value,m[k].unit])
 }
+function compareResults(rows,key){
+ const base=el('baseline').selectedIndex
+ const [name,value]=rows[base]
+ const fmt=n=>Number.isFinite(n)?String(Number(n.toPrecision(6))):'超出范围'
+ const lines=[]
+ rows.forEach(([label,v,unit],i)=>{
+  if(i===base)return
+  const diff=v-value
+  let line=label+' 相比 '+name+' 的差值为 '+fmt(diff)+' '+unit
+  if(key==='RMSE'){
+   if(value===0)line+='（基准为零，无法计算百分比）'
+   else if(diff===0)line+='（相同）'
+   else line+='（'+(diff<0?'降低':'升高')+fmt(Math.abs(diff/value)*100)+'%）'
+  }
+  lines.push(line)
+ })
+ el('delta').textContent=lines.join('\n')
+}
+el('baseline').onchange=plot
 function plot(){
  const rows=measurements(),key=el('metric').value
+ compareResults(rows,key)
  const peak=Math.max(...rows.map(r=>Math.abs(r[1])))||1
  const best=Math.min(...rows.map(r=>r[1]))
  el('chart').replaceChildren()
@@ -427,6 +449,7 @@ function clearLedger(){
  el('auditState').textContent='点击「刷新证据」核对当前正文和本机实验文件。'
 }
 async function auditClaims(params={}){
+ el('report').hidden=true
  if(dirty)await save()
  const result=await api('ledger',{id:doc.id,rev:doc.rev,...params})
  doc.rev=result.rev
@@ -465,3 +488,64 @@ async function auditClaims(params={}){
  })
 }
 on('audit',()=>auditClaims())
+
+async function preflight(exporting){
+ const report=el('report')
+ report.hidden=true
+ clearLedger()
+ el('ledger').open=false
+ if(dirty)await save()
+ const review=await api('review',snapshot())
+ const result=await api('ledger',{id:doc.id,rev:doc.rev})
+ const issues=result.entries.filter(item=>item.status!=='本人已核对')
+ if(exporting&&!issues.length)return false
+ report.replaceChildren()
+ const heading=document.createElement('strong')
+ heading.textContent=result.entries.length?
+  '已关联 '+result.entries.length+' 条 · '+issues.length+' 条需复核（仅检查已关联原句）':
+  '尚未关联实验原句。若报告包含实验结果，可到「结论与证据」添加。'
+ report.append(heading)
+ for(const item of issues){
+  const row=document.createElement('div'),label=document.createElement('p')
+  label.textContent=item.status+'　「'+item.quote+'」 · '+item.key
+  row.className='reviewIssue'
+  row.append(label)
+  const draft=el('draft'),start=draft.value.indexOf(item.quote)
+  if(start>=0&&start===draft.value.lastIndexOf(item.quote)){
+   const locate=document.createElement('button')
+   locate.textContent='定位原句'
+   locate.onclick=()=>{
+    draft.focus()
+    draft.setSelectionRange(start,start+item.quote.length)
+    draft.scrollIntoView({block:'center'})
+   }
+   row.append(locate)
+  }
+  const open=document.createElement('button')
+  open.textContent='去核对证据'
+  open.onclick=()=>guard(async()=>{
+   el('ledger').open=true
+   await auditClaims()
+   el('ledger').scrollIntoView({block:'start'})
+  })
+  row.append(open)
+  report.append(row)
+ }
+ const details=document.createElement('p')
+ details.textContent=review
+ report.append(details)
+ if(exporting){
+  offerWordCopy(report,'保留待核查项，仍导出原文')
+ }
+ report.hidden=false
+ report.scrollIntoView({block:'nearest'})
+ return issues.length>0
+}
+
+function offerWordCopy(report,label){
+ const proceed=document.createElement('button')
+ proceed.id='exportAnyway'
+ proceed.textContent=label
+ proceed.onclick=()=>guard(downloadWord)
+ report.append(proceed)
+}
