@@ -100,8 +100,8 @@
 ## 开发者，从源码开始
 
 ```bash
-git clone https://github.com/0-OsealO-0/plan-research-workflow.git
-cd plan-research-workflow
+git clone https://github.com/0-OsealO-0/yanji-studio.git
+cd yanji-studio
 python workbench/studio.py
 ```
 
@@ -134,7 +134,7 @@ produce, and which machine check gates it.
 把下面这句发给任意 agent（Claude Code / Codex / Cursor / DSH），它会自己 clone、跑验收：
 
 ```
-请安装 plan-research-workflow：git clone https://github.com/0-OsealO-0/plan-research-workflow.git ~/.skills-manager/skills/plan-research-workflow，然后跑 python pom/scripts/acceptance.py，最后一行是 acceptance: PASS 才算装好。
+请安装 plan-research-workflow：git clone https://github.com/0-OsealO-0/yanji-studio.git ~/.skills-manager/skills/plan-research-workflow，然后跑 python pom/scripts/acceptance.py，最后一行是 acceptance: PASS 才算装好。
 ```
 
 装完先体检一篇旧稿：`python pom/scripts/help.py --dir <稿件目录>`。
@@ -277,11 +277,11 @@ DeepSeek Harness（skills-manager）：
 
 ```text
 # 用 skills-manager（本机自动化工具）
-skills-manager-cli skills install https://github.com/0-OsealO-0/plan-research-workflow
+skills-manager-cli skills install https://github.com/0-OsealO-0/yanji-studio
 skills-manager-cli skills deploy plan-research-workflow --agent deepseek_harness
 
 # 或者只有 git：克隆后把整个目录放进对应 agent 的技能目录
-git clone https://github.com/0-OsealO-0/plan-research-workflow /tmp/prw
+git clone https://github.com/0-OsealO-0/yanji-studio /tmp/prw
 cp -r /tmp/prw ~/.claude/skills/plan-research-workflow   # DSH: ~/.dsh/skills，Codex: ~/.codex/skills
 ```
 
