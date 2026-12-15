@@ -537,7 +537,278 @@ on('getPacket',()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([el('packetView').textContent],{type:'application/json'}))
  a.download='研迹-先见.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ note('交接文件已下载；先见尚未内置接收，不会自动同步')
 })
+
+// 研迹 · 研究起步。所有判断来自后端 guided.view；这里只管理临时输入与界面状态。
+let guideActive=false,guideProject=null,guideEditing=null,guideDrafts={},guideNotice='',guideError='',guideBusy=false,guideConfirm=false,guideConflict=false
+
+function guideStep(id=guideEditing||guide.current?.id){
+ return guide?.steps?.find(s=>s.id===id)||null
+}
+function guideValue(step){
+ if(Object.prototype.hasOwnProperty.call(guideDrafts,step.id))return guideDrafts[step.id]
+ return step.savedText||''
+}
+function guideChanged(step){return guideValue(step).trim()!==(step.savedText||'').trim()}
+function guideFillCompass(g){
+ const c=g.current,a=g.action||{}
+ el('compassStage').textContent='你在这里　·　'+g.stageLabel
+ el('compassGoal').textContent='最终想完成　·　'+g.finalGoal
+ if(a.target==='word'){
+  // A real existing manuscript keeps priority even in a guided stage.
+  // The guide stays available, but importing is never disguised as a text step.
+  el('compassTitle').textContent='先把已有初稿带进来'
+  el('firstTip').textContent=a.tip
+  el('compassDone').textContent=g.done
+  el('compassGain').textContent=g.gain
+  el('goFirst').textContent=a.label
+  el('goFirst').hidden=false
+  el('goFirst').onclick=()=>{el('welcome').hidden=true;el('load').click()}
+  el('dismissTip').textContent='暂不导入，先梳理想法'
+  el('dismissTip').onclick=()=>guideOpen(null)
+  return
+ }
+ if(g.completed){
+  el('compassTitle').textContent='这一程，你已经留下了足迹。'
+  el('firstTip').textContent='先回看自己写下的记录，再决定是否沿推荐方向走下一程。每一条都保存在研究笔记里。'
+  el('compassDone').textContent=g.total+' 个起步问题已有回音，这一阶段可以告一段落。'
+  el('compassGain').textContent='一份自己的研究起步记录，以及可继续修改的下一步。'
+  el('goFirst').textContent='回看我的起步记录';el('dismissTip').textContent='留在这里看研究笔记'
+ }else if(g.started&&c){
+  el('compassTitle').textContent=c.title
+  el('firstTip').textContent=c.why
+  el('compassDone').textContent=c.done
+  el('compassGain').textContent=c.gain
+  el('goFirst').textContent='继续第 '+c.number+' 步：'+c.label
+  el('dismissTip').textContent='先不继续，看看书房'
+ }else{
+  el('compassTitle').textContent=a.title||c?.title||'从一件小事开始'
+  el('firstTip').textContent=a.tip||c?.why||''
+  el('compassDone').textContent=c?.done||'认真写下属于你的第一条真实记录，而不是照抄示例。'
+  el('compassGain').textContent=c?.gain||'一份可以继续使用的研究起点。'
+  el('goFirst').textContent=a.label||'开始记录'
+  el('dismissTip').textContent='先看看整个书房'
+ }
+ el('goFirst').hidden=false;el('dismissTip').disabled=false
+ el('goFirst').onclick=()=>guideOpen(null)
+ el('dismissTip').onclick=()=>{el('welcome').hidden=true;note('书房和阶段选择都保留在本页；准备好时点「'+el('goFirst').textContent+'」')}
+}
+function guideRender(d){
+ const g=d?.guide
+ if(!g||!g.tracked){
+  guide=null;guideActive=false;el('guideStudio').hidden=true
+  el('workspace').classList.remove('guiding')
+  if(d?.firstAction){el('compassStage').textContent='你在这里　·　'+(d.guide?.stageLabel||'书房工作台');el('compassGoal').textContent='最终想完成　·　'+(d.kind||'');el('compassDone').textContent='完成眼前这一步，让它成为可继续使用的成果。';el('compassGain').textContent='向最终文稿前进一步。'}
+  return
+ }
+ if(guideProject!==d.id){
+  guideProject=d.id;guideEditing=null;guideDrafts={};guideNotice='';guideError='';guideConfirm=false;guideBusy=false;guideConflict=false;guideActive=!!g.started&&!!g.current
+ }
+ guide=g
+ guideFillCompass(g)
+ el('welcome').hidden=guideActive
+ el('guideStudio').hidden=!guideActive
+  el('workspace').classList.toggle('guiding',guideActive)
+ if(!guideActive)return
+ renderGuide()
+}
+function renderGuide(){
+ if(!guide||!guide.tracked)return
+ const rail=el('guideRail');rail.replaceChildren()
+ guide.steps.forEach((s,index)=>{
+  const b=document.createElement('button');b.type='button';b.className='guideStepBtn'+(s.status==='done'?' done':'')+(s.status==='skipped'?' skipped':'')
+  const mark=document.createElement('span');mark.setAttribute('aria-hidden','true');mark.textContent=s.status==='done'?'✓':s.status==='skipped'?'–':'○'
+  const label=document.createElement('span');label.textContent=(index+1)+' '+s.label;b.append(mark,label)
+  const activeId=guideEditing||guide.current?.id
+  if(activeId===s.id)b.setAttribute('aria-current','step')
+  b.setAttribute('aria-label',(index+1)+' '+s.label+'，'+(s.status==='done'?'已保存':s.status==='skipped'?'已跳过':'未完成'))
+  b.disabled=guideBusy;b.onclick=()=>{if(guideBusy)return;guideEditing=s.id;guideConfirm=false;guideNotice='';guideError='';guideConflict=false;renderGuide();focusGuide()}
+  rail.append(b)
+ })
+ el('guideBar').max=guide.total;el('guideBar').value=guide.saved
+ const handled=guide.steps.filter(s=>s.status!=='todo').length
+ el('guideCount').textContent='已留下 '+guide.saved+' 条研究记录'+(guide.steps.some(s=>s.status==='skipped')?' · 跳过 '+guide.steps.filter(s=>s.status==='skipped').length+' 步（可以回来）':'')+' · 已走过 '+handled+' / '+guide.total+' 步'
+ const step=guideStep()
+ if(!step){el('guideBody').hidden=true;el('guideComplete').hidden=false;renderGuideCompletion();return}
+ el('guideBody').hidden=false;el('guideComplete').hidden=true
+ el('guideKicker').textContent='研究起步　·　第 '+step.number+' / '+guide.total+' 步　·　'+guide.stageLabel
+ el('guideTitle').textContent=step.title
+ el('guideWhy').textContent=step.why
+ el('guidePrompt').textContent=step.prompt
+ el('guideFrame').textContent=step.frame
+ el('guideUseFrame').textContent='把句式放进输入框，再改成你自己的话'
+ el('guideExample').textContent=step.example
+ el('guideExampleBox').open=false
+ el('guideLabel').textContent='我的记录 · '+step.note
+ const input=el('guideInput');input.value=guideValue(step)
+ el('guideDone').textContent=step.done;el('guideGain').textContent=step.gain
+ updateGuideDraftUi(step)
+ el('guideInput').scrollTop=0
+}
+function updateGuideDraftUi(step){
+ const value=guideValue(step),dirty=guideChanged(step)
+ el('guideCounter').textContent=value.length+' / 6000'
+ const note=el('guideSavedNote'),rev=el('guideRevisionNote'),confirm=el('guideConfirm')
+ const saved=step.status==='done'
+ note.hidden=!(saved&&!dirty)&&!guideNotice
+ note.textContent=saved&&!dirty?'已保存在研究笔记里。下面是这一步当前保存的版本，可以修改后追加修订。':guideNotice
+ rev.hidden=!(saved&&dirty)
+ rev.textContent='这会修改你已经保存的记录。原文仍完整留在研究笔记里；保存时会以「补充修订」追加新版本，不会替换原文。'
+ confirm.hidden=!(saved&&dirty&&guideConfirm)
+ el('guideSave').textContent=guideBusy?'正在保存…':!saved?'保存这条记录，继续 →':!dirty?'已保存这一条':guideConfirm?'请确认追加修订':'保存修改（追加修订）'
+ el('guideSave').disabled=guideBusy||!value.trim()||(saved&&!dirty)||(saved&&dirty&&guideConfirm)
+ el('guideUseFrame').disabled=guideBusy
+ const secondary=el('guideSkip')
+ secondary.textContent=saved?'下一条 →':step.status==='skipped'?'继续跳过 · 去下一步 →':'暂时跳过这步'
+ secondary.disabled=guideBusy
+ const index=guide.steps.findIndex(s=>s.id===step.id)
+ el('guidePrev').hidden=false;el('guidePrev').disabled=guideBusy||index===0
+ el('guideConfirmSave').disabled=guideBusy;el('guideCancelRevision').disabled=guideBusy
+ el('guideStatus').textContent=guideError
+ el('guideRetry').hidden=!guideConflict
+ el('guideRetry').disabled=guideBusy
+}
+function renderGuideCompletion(){
+ const g=guide,savedSteps=g.steps.filter(s=>s.status==='done'),last=savedSteps[savedSteps.length-1],skipped=g.steps.filter(s=>s.status==='skipped').length,ready=g.allHandled
+ el('guideKicker').textContent='研究起步　·　'+g.stageLabel
+ el('guideTitle').textContent=g.completed?'这一程，已经留下足迹。':ready?'这一程，按你的节奏走过。':'先停一停，也可以继续。'
+ el('completeSeal').textContent=ready?'本阶段起步完成':'你的节奏，由你决定'
+ el('completeSummary').textContent=g.completed?'你写下的 '+g.saved+' 条记录已成为这个项目的一部分。它们不是示例，也不是由 AI 写的结论；回看时要改，仍可追加修订。':ready?(g.saved?'你已经留下 '+g.saved+' 条真实记录，也由自己决定跳过了 '+skipped+' 步。跳过没有生成任何内容；以后想补充，仍可回来写下新的记录。':'这几步你选择先跳过，没有生成任何内容。可以继续下一阶段，也可以回来补上真正想写的那一条。'):'你已经留下 '+g.saved+' 条记录'+(skipped?'，也跳过了 '+skipped+' 步。跳过不会生成任何内容。':'。')+' 可以按自己的节奏回来补上，或保留留白。'
+ el('completeRecord').hidden=!last
+ if(last)el('completeRecord').textContent='最近写下的一条 · '+last.note+'\n'+last.savedText
+ el('guideNextStage').dataset.target='';el('guideNextStage').onclick=null
+ const next=g.next,box=el('nextKicker').parentElement
+ box.hidden=!next
+ el('guideAlts').replaceChildren();el('guideAlts').hidden=true
+ if(next){
+   el('nextKicker').textContent=ready?'下一步建议 · 是否进入由你决定':'如果继续，下一阶段可能是'
+  el('nextTitle').textContent=next.title
+  el('nextReason').textContent=next.reason
+  const primary=el('guideNextStage')
+   if(ready){primary.textContent='进入「'+next.title+'」看看 →';primary.dataset.target=next.stage;primary.onclick=()=>guideAdvance(next.stage,next.title)}
+  else{const first=g.steps.find(s=>s.status!=='done');primary.textContent='回来补上：'+first.label+' →';primary.onclick=()=>{guideEditing=first.id;guideConfirm=false;guideNotice='';guideError='';renderGuide();focusGuide()}}
+  primary.hidden=false;primary.disabled=guideBusy
+   if(ready&&next.alternatives?.length){
+   el('guideAlts').hidden=false;const lead=document.createElement('span');lead.textContent='也可以走另一条路：';el('guideAlts').append(lead)
+   next.alternatives.forEach(alt=>{const b=document.createElement('button');b.type='button';b.textContent=alt.label+' · '+alt.reason;b.disabled=guideBusy;b.onclick=()=>guideAdvance(alt.stage,alt.label);el('guideAlts').append(b)})
+  }
+ }
+ el('guideReview').textContent=savedSteps.length?(g.completed?'回看或修改已保存的步骤':'回看已保存的记录'):'当前没有已保存的记录'
+ el('guideReview').onclick=()=>{const s=g.steps.find(s=>s.status==='done');if(!s)return;guideEditing=s.id;guideConfirm=false;guideNotice='';guideError='';renderGuide();focusGuide()}
+ el('guideExitComplete').textContent='先留在这里看研究笔记'
+ el('guideExitComplete').onclick=()=>{closeGuide();note('起步记录已保存在研究笔记里；可随时打开上方引导继续。');requestAnimationFrame(()=>{el('draft').scrollIntoView({block:'center'});})}
+ el('guideReview').disabled=guideBusy||!savedSteps.length;el('guideExitComplete').disabled=guideBusy
+}
+el('guideInput').oninput=()=>{
+ const s=guideStep();if(!s)return
+ guideDrafts[s.id]=el('guideInput').value;guideNotice='';guideError='';guideConfirm=false;updateGuideDraftUi(s)
+}
+el('guideUseFrame').onclick=()=>{
+ const s=guideStep();if(!s)return
+ const v=el('guideInput').value
+ const frame=s.frame
+ guideDrafts[s.id]=(v.trim()?v.replace(/\s+$/,'')+'\n':'')+frame
+ el('guideInput').value=guideDrafts[s.id];guideNotice='';guideError='';guideConfirm=false;updateGuideDraftUi(s);el('guideInput').focus();const start=v.trim()?el('guideInput').value.length-frame.length:0;el('guideInput').setSelectionRange(start,start+1)
+}
+el('guideConfirmSave').onclick=async()=>{
+ const s=guideStep();if(!s||guideBusy||!guideConfirm)return
+ await guideSave(s)
+}
+el('guideCancelRevision').onclick=()=>{guideConfirm=false;guideError='';const s=guideStep();if(s)updateGuideDraftUi(s);el('guideInput').focus()}
+el('guideSave').onclick=async()=>{
+ const s=guideStep();if(!s||guideBusy)return
+ const value=guideValue(s)
+ if(!value.trim()){guideError='先写下你自己的内容，再保存。示例不会替你成为记录。';updateGuideDraftUi(s);el('guideInput').focus();return}
+ if(s.status==='done'&&guideChanged(s)&&!guideConfirm){guideConfirm=true;updateGuideDraftUi(s);requestAnimationFrame(()=>el('guideConfirmSave').focus());return}
+ await guideSave(s)
+}
+async function guideSave(step){
+ if(guideBusy)return
+ const sid=step.id,value=guideValue(step).trim()
+ guideBusy=true;guideError='';guideConflict=false;updateGuideDraftUi(step)
+ try{
+  const result=await api('guideSave',{id:doc.id,rev:doc.rev,step:sid,text:value})
+  const receipt=result.guideReceipt||{}
+  guideNotice=receipt.changed===false&&receipt.alreadySaved?'这条内容此前已经写入研究笔记，这次没有重复追加。':receipt.revised?'已追加补充修订，原句仍保留在研究笔记中。':'已保存到研究笔记。'+(result.guide?.completed?' 这一程已写完。':' 下一步已为你准备好。')
+   guideConfirm=false;guideEditing=null;delete guideDrafts[sid];guideError='';guideConflict=false
+   guideBusy=false;render(result);note('已保存到本机');focusGuide()
+  }catch(e){
+   guideBusy=false;guideConflict=/另一窗口已更新/.test(e.message)
+   guideError=guideConflict?'未保存：另一个窗口先写入了进度。你的文字仍在这里，没有被覆盖。可以载入最新进度，再保存这段文字。':'未保存：'+e.message.replace(/^"|"$/g,'')+' 你的输入仍在这里，可复制留底后重试。'
+   fail(guideError);if(guide&&guideStep()?.id===sid){updateGuideDraftUi(guideStep());if(guideConflict)requestAnimationFrame(()=>el('guideRetry').focus())}
+  }
+}
+el('guideRetry').onclick=async()=>{
+ const s=guideStep();if(!s||guideBusy||!guideConflict)return
+ const sid=s.id,localText=guideDrafts[sid]!==undefined?guideDrafts[sid]:guideValue(s)
+ guideBusy=true;guideError='';updateGuideDraftUi(s)
+ try{
+  const latest=await api('open',{id:doc.id})
+  const fresh=latest.guide?.steps?.find(x=>x.id===sid)
+  if(latest.id!==doc.id||latest.stage!==doc.stage||!latest.guide?.tracked||!fresh)
+   throw Error('最新进度已进入其他阶段。这段文字还在输入框里，请先复制留底。')
+  guideDrafts[sid]=localText;guideEditing=sid;guideConflict=false;guideConfirm=false;guideBusy=false
+  render(latest)
+  guideActive=true;el('welcome').hidden=true;el('guideStudio').hidden=false
+  guideEditing=sid;renderGuide()
+  if(fresh.status==='done'){
+   guideNotice=fresh.savedText===localText.trim()?'另一个窗口已保存了相同的记录。我已载入最新进度，这次不会重复追加。':'已载入最新进度；另一个窗口刚保存了这一步。你的输入仍在这里，请核对后手动确认「保存修改（追加修订）」。'
+   guideEditing=sid;renderGuide();el('guideInput').focus();return
+  }
+  await guideSave(guideStep(sid))
+ }catch(e){
+  guideBusy=false;guideError='未能载入最新进度：'+e.message.replace(/^"|"$/g,'')+' 你的文字仍在这里。';fail(guideError);if(guide&&guideStep()?.id===sid)updateGuideDraftUi(guideStep())
+ }
+}
+el('guideSkip').onclick=async()=>{
+ const s=guideStep();if(!s||guideBusy)return
+ if(s.status==='done'){
+  const index=guide.steps.findIndex(x=>x.id===s.id);const next=guide.steps[index+1]
+  guideEditing=next?next.id:null;guideConfirm=false;guideNotice='';guideError='';renderGuide();focusGuide();return
+ }
+ guideBusy=true;guideError='';guideConflict=false;updateGuideDraftUi(s)
+ try{
+  const result=await api('guideSkip',{id:doc.id,rev:doc.rev,step:s.id})
+  guideNotice='已暂时跳过「'+s.label+'」，没有生成任何记录。点上方步骤可随时回来。'
+  guideEditing=null;delete guideDrafts[s.id];guideConfirm=false;guideBusy=false;render(result);note('已跳过，未写入笔记');focusGuide()
+ }catch(e){guideBusy=false;guideError='未跳过：'+e.message;fail(guideError);if(guide&&guideStep()?.id===s.id)updateGuideDraftUi(guideStep())}
+}
+el('guidePrev').onclick=()=>{
+ const s=guideStep();if(!s||guideBusy)return
+ const index=guide.steps.findIndex(x=>x.id===s.id);if(index<=0)return
+ guideEditing=guide.steps[index-1].id;guideConfirm=false;guideNotice='';guideError='';guideConflict=false;renderGuide();focusGuide()
+}
+el('guideExit').onclick=()=>{if(guideBusy)return;closeGuide();requestAnimationFrame(()=>el('goFirst').focus())}
+async function guideAdvance(target,title){
+ if(guideBusy||!target)return
+ guideBusy=true;guideError='';guideConflict=false;renderGuide()
+ try{
+  const result=await api('guideAdvance',{id:doc.id,rev:doc.rev,target})
+  guideBusy=false;guideEditing=null;guideNotice='';guideError='';guideConfirm=false;guideActive=false;render(result);note('已进入「'+title+'」；下一步由你决定')
+  requestAnimationFrame(()=>el('phase').focus())
+ }catch(e){guideBusy=false;guideError='还不能进入：'+e.message;fail(guideError);if(guide&&guideStep())renderGuide();else renderGuideCompletion()}
+}
+function closeGuide(){
+ guideActive=false;guideEditing=null;guideConfirm=false;guideError='';guideNotice='';guideConflict=false;el('guideStudio').hidden=true
+ el('workspace').classList.remove('guiding')
+ if(guide&&doc?.guide?.tracked){guideFillCompass(doc.guide);el('welcome').hidden=false}
+}
+function guideLeaveProject(){guideProject=null;guideActive=false;guideEditing=null;guideDrafts={};guideNotice='';guideError='';guideBusy=false;guideConfirm=false;guideConflict=false;if(el('guideStudio'))el('guideStudio').hidden=true;if(el('workspace'))el('workspace').classList.remove('guiding')}
+function guideOpen(sid){
+ if(!doc?.guide?.tracked)return
+ guideActive=true;guideEditing=sid;guideConfirm=false;guideError='';guideNotice='';guideConflict=false
+ el('welcome').hidden=true;el('guideStudio').hidden=false;renderGuide()
+ el('workspace').classList.add('guiding')
+ requestAnimationFrame(()=>{el('guideStudio').scrollIntoView({block:'start'});focusGuide()})
+}
+function focusGuide(){
+ requestAnimationFrame(()=>{
+  if(!guideActive||guideBusy)return
+  if(!el('guideBody').hidden){el('guideInput').focus({preventScroll:true})}
+  else if(!el('completeSummary').hidden)el('guideReview').focus({preventScroll:true})
+ })
+}
 
 function clearLedger(){
  el('claims').replaceChildren()

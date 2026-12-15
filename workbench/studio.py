@@ -16,6 +16,7 @@ import webbrowser
 from threading import Lock
 
 import delivery
+import research_guide as guided
 import studio_tools
 import inspiration
 import journey as j
@@ -56,7 +57,8 @@ def view(project, data):
                 roadmap=roadmap(*planner.milestones(data,today),data=data,today=today),today=today.isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
                 records=data.get("evidence",{}).get(kind,""),
-                firstAction=planner.first_action(data,today,steps=steps,done=done))
+                firstAction=planner.first_action(data,today,steps=steps,done=done),
+                guide=guided.view(data,today))
 
 
 def replay_csv(source,meta):
@@ -210,6 +212,26 @@ def action(root, cmd, payload):
         result=view(project,data)
         if result["rev"]!=version:
             raise ValueError("项目刚刚更新，请重新打开")
+        return result
+    if cmd in ("guideSave","guideSkip","guideAdvance"):
+        if version!=payload["rev"]:
+            # Retrying the exact save that already won the race is harmless:
+            # never append the same block twice and never pretend another edit won.
+            if cmd=="guideSave" and guided.same(data,payload.get("step"),payload.get("text","")):
+                result=view(project,data)
+                result["guideReceipt"]=dict(kind="save",changed=False,alreadySaved=True)
+                return result
+            raise ValueError("另一窗口已更新这个项目。这段输入还在这里，没有保存；请先复制，再重新打开项目继续。")
+        if cmd=="guideSave":
+            outcome=guided.save(data,payload.get("step"),payload.get("text",""),today)
+        elif cmd=="guideSkip":
+            outcome=guided.skip(data,payload.get("step"),today)
+        else:
+            outcome=guided.advance(data,payload.get("target"),today)
+        if outcome.get("changed",True) and version==revision(path):
+            lab.write(path,data)
+        result=view(project,data)
+        result["guideReceipt"]=dict(outcome,kind=cmd,changed=bool(outcome.get("changed",True)))
         return result
     if version!=payload["rev"]:
         raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")

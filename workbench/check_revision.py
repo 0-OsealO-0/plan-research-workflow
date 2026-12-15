@@ -79,7 +79,8 @@ def reopen(page, url, title):
 
 
 def focus_ready(page):
-    page.wait_for_function("document.activeElement && document.activeElement.id === 'draft'")
+    target = "guideInput" if page.input_value("#phase") in ("explore", "idea") else "draft"
+    page.wait_for_function("(id) => document.activeElement && document.activeElement.id === id", arg=target)
 
 
 def click_action(page, target, title, docx=None):
@@ -112,7 +113,13 @@ def verify_action(page, target, title, docx=None):
         page.wait_for_selector("#rows:has-text('4')")
     else:
         page.click("#goFirst")
-        focus_ready(page)
+        if page.input_value("#phase") in ("explore", "idea"):
+            # UX-02: these two stages now open the offline guided editor;
+            # only a confirmed save appends to the research notebook.
+            page.wait_for_function("document.activeElement && document.activeElement.id === 'guideInput'")
+            assert page.is_visible("#guideStudio") and page.is_visible("#guideBody")
+        else:
+            focus_ready(page)
         assert not page.is_visible("#importer") and not page.is_visible("#upload")
     assert not page.is_visible("#welcome")
 
