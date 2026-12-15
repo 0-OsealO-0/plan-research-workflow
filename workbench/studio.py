@@ -103,6 +103,12 @@ def action(root, cmd, payload):
         return result
     if version!=payload["rev"]:
         raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")
+    if cmd=="milestone":
+        planner.customize(data,today,payload["index"],payload["values"])
+        if version!=revision(path):
+            raise ValueError("项目已更新，请重新打开后再调整")
+        lab.write(path,data)
+        return view(project,data)
     if cmd=="packet":
         return j.packet(data["stage"],payload["title"],payload["summary"],payload["contribution"],
                         payload["link"],payload["result"])

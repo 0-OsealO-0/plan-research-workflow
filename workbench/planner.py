@@ -95,4 +95,25 @@ def plan(data, today):
             steps[0] = ("核对要求，确定选题", "从"+brief["major"][:12]+"选一个可回答的问题")
         if brief.get("length"):
             steps[3] = ("通读并交稿", "核对"+brief["length"][:12]+"要求、引用和格式，保留提交凭证")
+    custom=schedule.get("custom",{}).get(key,{})
+    for i in range(len(steps)):
+        if str(i) in custom:
+            steps[i]=tuple(custom[str(i)])
     return steps, dates, done
+
+
+def customize(data, today, index, values):
+    """Override one milestone for this stage or manuscript only."""
+    steps,_,done=plan(data,today)
+    if type(index) is not int or not 0<=index<len(steps) or done[index]:
+        raise ValueError("请选择未完成的任务")
+    key=data["kind"] if data["stage"]=="write" else data["stage"]
+    custom=data["schedule"].setdefault("custom",{}).setdefault(key,{})
+    if values is None:
+        custom.pop(str(index),None)
+        return
+    if (not isinstance(values,list) or len(values)!=2 or
+            not all(isinstance(v,str) and 0<len(v.strip())<=limit
+                    for v,limit in zip(values,(36,100)))):
+        raise ValueError("请填写任务（最多 36 字）和完成标准（最多 100 字）")
+    custom[str(index)]=[v.strip() for v in values]
