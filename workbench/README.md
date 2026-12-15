@@ -168,3 +168,15 @@ python workbench/build.py --snapshot project/v2/snapshot.json --paper project/pa
 新建实验项目时，若描述含 CSV、已有实验数据等关键词，会预置核对数据、选择方法、比较结果、带入报告四步。可以自行调整。这里的移动平均只适用于有顺序意义的数据。已有初稿使用 .docx 导入并预览，确认后才替换正文。旧项目不会自动改写计划。
 
 本地合成测试通过 Edge 桌面视口和 360 像素首页，覆盖无想法键盘选择、计划返回、写作定位、数据入口、Word 文件选择、重开、交稿与导出。尚未进行真实学生试用。
+
+## Beta 0.1 RC2 学生试用包
+
+完整解压后使用 YanjiStudio.exe，根目录的「从这里开始.txt」含五分钟上手步骤和可自愿复制的反馈模板。ResearchLab.exe 保留兼容性。项目另存于用户目录。试用前优先使用合成材料。
+
+在可信 Windows CPython 3.12 x64 发行环境运行 `python workbench/check_portable.py`，再运行 `python workbench/portable.py ../Yanji-Trial --zip`。目录和 ZIP 必须是新路径。只交接验证通过的 ZIP，构建中断留下的目录或不完整文件不能分发。
+
+portable-assets.json 固定 94 个应用资源，文本按 LF 规范化后取 SHA-256，PNG 和 ICO 使用原始字节。更新资源时逐项审阅内容与目标路径，只更新已复核条目。运行时摘要取 runtime/ 下所有相对路径及文件 SHA-256 组成的字典，按 Python json.dumps(sort_keys=True) 编码后计算 SHA-256，基准取自 Preview 3.5 ZIP。环境版本变动时须重新核对依赖来源和运行时差异。摘要相同只证明与基准一致，不能替代供应链审查。
+
+RC2 排除了含机器路径的 demo.ps1。旧版直接子项选择条件在合成回放中选中了同层小写 CSV、Markdown 与 PNG。新规则仅提取指定公开样本，拒绝已列文件替换、额外归档文件及常见 Windows 用户路径。合成测试没有访问真实学生项目。
+
+本机 RC2 实包 4786 项，逐项解压比对通过。当前开发机主目录常用编码及六个合成标记均未命中。中文空格路径、临时用户目录及受限 PATH 下双启动器和七组自检通过。该测试仍使用原 Windows 主机，尚未验证全新机器、真实导师服务和真人试用。
