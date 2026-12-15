@@ -64,7 +64,10 @@
 <select id="mode" aria-label="导师模式"><option>今天怎么做</option><option>帮我选题</option><option>核对文献</option><option disabled>解读实验</option></select><p id="offline"></p>
 <pre id="experimentContext" hidden></pre><textarea id="question" rows="2" placeholder="填写要向导师请教的问题"></textarea>
 <div id="citation" hidden><input id="source" placeholder="出处和页码"><textarea id="excerpt" rows="3" placeholder="原文摘录"></textarea></div>
-<button id="prepare">预览发送内容</button><div id="consent" hidden><p>DSH 可能调用远程模型并产生费用。请核对以下内容，移除私密资料。</p><pre id="spec"></pre><button id="send" class="main">确认发送给 DSH</button><button id="dismiss">取消</button></div>
+<div class="row"><button id="probe">检查本机环境</button><small>仅检查安装文件，不调用模型</small></div>
+<p id="availability" role="status" class="sub"></p>
+<button id="prepare">预览发送内容</button><div id="consent" hidden><p>DSH 可能调用远程模型并产生费用。请核对以下内容，移除私密资料。</p><p class="sub">下方包括研迹附加的指令与任务。预览有效期 10 分钟，每次发送都需重新确认。</p><pre id="prefix"></pre><pre id="spec"></pre><button id="send" class="main">确认发送给 DSH</button><button id="dismiss">取消</button></div>
+<div id="sendState" role="status"></div><button hidden id="retry">重新预览</button>
 <pre id="reply"></pre><button id="retain" hidden>存为待核实建议</button><details><summary>已保存的导师笔记</summary><pre id="saved"></pre></details></div>
 <div class="row bar"><button id="load">导入 Word</button><input hidden type="file" id="file" accept=".docx"><button id="diagnose">交稿检查</button><button id="download">导出 Word</button></div>
 <div hidden id="importer"><p id="preview"></p><div class="row"><button id="replace">备份并替换</button><button id="cancel">取消</button></div></div>

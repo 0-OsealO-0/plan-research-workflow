@@ -9,6 +9,10 @@ function tab(name){
 }
 let comparison=null
 function resetTools(){
+ el('sendState').textContent=''
+ el('retry').hidden=true
+ el('availability').textContent=''
+
  comparison=null;el('mode').options[3].disabled=true
  tab('editing')
  proposal=null
@@ -189,12 +193,20 @@ on('discuss',async()=>{
  await openMentor()
 })
 on('mentor',openMentor)
+async function probe(){
+ const current=doc,info=await tool('probe')
+ if(doc!==current)return
+ el('availability').textContent=info.message
+ el('send').disabled=!info.ready
+}
+on('probe',probe)
 async function openMentor(){
  if(dirty)await save()
  tab('mentor')
  guide=await tool('guide')
  el('advice').textContent=guide.action
  el('standard').textContent='完成标准　'+guide.standard
+ await probe()
  el('saved').textContent=guide.notes.join('\n\n')||'还没有保存建议。'
  localAdvice()
 }
@@ -204,24 +216,42 @@ function query(){
  const mode=el('mode').selectedIndex
  return {...(mode===3?comparison:{}),mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
 }
-on('prepare',async()=>{
+async function prepare(){
+ invalidate()
+ await probe()
  proposal=await tool('prompt',query())
- el('spec').textContent=JSON.stringify(proposal,null,2)
+ el('spec').textContent=JSON.stringify(proposal.spec,null,2)
+ el('prefix').textContent=proposal.prefix
  el('consent').hidden=false
-})
-el('dismiss').onclick=invalidate
+ el('retry').hidden=true
+ el('sendState').textContent=el('send').disabled?'本机环境不完整，发送已禁用。修复后可重新检查。':'尚未发送。'
+}
+on('prepare',prepare)
+on('retry',prepare)
+el('dismiss').onclick=()=>{invalidate();el('sendState').textContent='已取消，未发送。'}
 el('send').onclick=async()=>{
- if(pending||!proposal)return
- const request={...query(),confirmed:proposal},original=doc,trace=el('experimentContext').textContent
+ if(pending||!proposal||el('send').disabled)return
+ const request={...query(),confirmed:proposal.spec,ticket:proposal.ticket},original=doc,trace=el('experimentContext').textContent
  invalidate();pending=true;el('prepare').disabled=true
- el('retain').hidden=true;el('reply').textContent='正在请教 DSH，可继续写作。切换项目或阶段将不再显示本次回答。'
+ const previousHidden=el('retain').hidden
+ el('retain').hidden=true
+ const state=el('sendState'),start=Date.now()
+ const tick=()=>{if(doc===original)state.textContent='等待 DSH 回复 · '+Math.floor((Date.now()-start)/1000)+' 秒。可继续写作，切换阶段或项目后不再显示本次回复。'}
+ tick()
+ const timer=setInterval(tick,1000)
  try{
   const result=await tool('ask',request)
   if(doc!==original)return
+  state.textContent='本次已收到 DSH 回复。请核对后再使用。'
   el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.mode===3?'\n实验记录 '+request.run+'\n'+trace:'')+(request.source?'\n出处　'+request.source:'')
   el('retain').hidden=false
- }catch(e){if(doc===original)el('reply').textContent='未获得回复。请检查 DSH 登录和模型配置，仍可使用离线指南。'}
- finally{pending=false;el('prepare').disabled=false}
+ }catch(e){
+  if(doc!==original)return
+  el('retain').hidden=previousHidden
+  const reason=e instanceof TypeError?'与本地服务连接中断，无法确认本次请求结果。':e.message
+  state.textContent=reason+' 未自动重试。'+(el('reply').textContent?'下方保留的是上一次回复。':'仍可使用离线指南。')
+  el('retry').hidden=false
+ }finally{clearInterval(timer);pending=false;el('prepare').disabled=false}
 }
 on('retain',async()=>{
  await save()

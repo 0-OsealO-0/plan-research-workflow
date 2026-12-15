@@ -128,3 +128,9 @@ python workbench/build.py --snapshot project/v2/snapshot.json --paper project/pa
 ### Preview 3 交付验收
 
 运行 `python workbench/check_studio.py`。三个独立合成项目均通过交稿检查流程、重新打开与导出 Word 回读。新手路线检查课程报告期限，CSV 路线检查实验阶段转入实验报告、选定指标与原始笔记保留，已有文稿路线检查导入、修订以及原件字节不变。测试中的保存冲突会按预期出现一次 HTTP 400。
+
+### Preview 3.1 导师故障恢复
+
+「检查本机环境」只检查默认位置的 DSH 脚本和 PATH 中的 Node.js。找不到依赖时仍可用离线指南和预览，发送暂不可用。该检查无法确定登录、网络和模型额度。发送预览含固定指令和任务，按项目和内容绑定，有效期十分钟，每次确认只能使用一次。发送失败后保留问题和上一条答复，不自动重发。等待超过 240 秒时请先在桌面端核对调用记录。
+
+本地验收使用合成项目和模拟进程，未调用真实模型。运行 `python workbench/check_dsh_boundary.py` 检查启动失败、超时、非零退出、编码错误、空白、超长输出以及确认失效。运行 `python workbench/check_studio.py` 检查缺少依赖时禁发、预览取消、零值指标、失败重试与三条交付路径。模拟超时和模拟保存冲突会各产生一次预期的 HTTP 400。

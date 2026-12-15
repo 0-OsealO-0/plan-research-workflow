@@ -106,6 +106,8 @@ def execute(project,cmd,p):
             return dict(names=names,count=len(rows))
     if cmd=="experiment":
         return experiment(project,p)
+    if cmd=="probe":
+        return dsh_local.probe()
     if cmd=="guide":
         action,standard=coach.current(data)
         return dict(action=action,standard=standard,checks=coach.CHECKS,topics=coach.TOPICS,notes=[n["text"] for n in data.get("coach_notes",[])])
@@ -120,7 +122,10 @@ def execute(project,cmd,p):
             return spec
         if p.get("confirmed")!=spec:
             raise ValueError("任务已变化，请重新预览后再发送。")
-        result=dsh_local.ask(spec)
+        try:
+            result=dsh_local.ask(spec)
+        except OSError as exc:
+            raise dsh_local.DshFailure("无法准备本地 DSH 工作目录，请检查临时目录权限。") from exc
         note=coach.quote_note(result["answer"],p["excerpt"]) if p["mode"]==2 else ""
         return dict(answer=result["answer"],note=note)
     raise ValueError("未知操作")

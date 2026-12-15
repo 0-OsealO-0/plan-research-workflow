@@ -1,5 +1,7 @@
 """Yanji Studio. Serve only the local UI and explicit research actions."""
 import hashlib
+import secrets
+import dsh_local
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -143,6 +145,35 @@ def action(root, cmd, payload):
     return view(project,data)
 
 
+class Confirmations:
+    """Keep only short-lived hashes, never project text or model credentials."""
+    def __init__(self):
+        self.entries={}
+        self.lock=Lock()
+
+    @staticmethod
+    def fingerprint(project,spec):
+        body=json.dumps([project.name,dsh_local.PREFIX,spec],sort_keys=True,ensure_ascii=False)
+        return hashlib.sha256(body.encode()).digest()
+
+    def issue(self,project,spec):
+        now=time.monotonic()
+        key=secrets.token_urlsafe(24)
+        with self.lock:
+            self.entries={k:v for k,v in self.entries.items() if v[0]>now}
+            if len(self.entries)>=128:
+                self.entries.pop(next(iter(self.entries)))
+            self.entries[key]=(now+600,self.fingerprint(project,spec))
+        return key
+
+    def consume(self,project,payload):
+        with self.lock:
+            entry=self.entries.pop(payload.get("ticket",""),None)
+        if (not entry or entry[0]<=time.monotonic() or
+                entry[1]!=self.fingerprint(project,payload.get("confirmed"))):
+            raise ValueError("本次预览已失效或使用过，未发送。请重新预览并确认。")
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):
         pass
@@ -182,7 +213,15 @@ class Handler(BaseHTTPRequestHandler):
                 payload=json.loads(raw)
                 if self.path.startswith("/tool/"):
                     project=projects(self.server.root)[payload["id"]]
-                    result=studio_tools.execute(project,self.path[6:],payload)
+                    cmd=self.path[6:]
+                    if cmd=="ask":
+                        # Rebuild locally: a JS round trip turns 0.0 into 0.
+                        current=studio_tools.execute(project,"prompt",payload)
+                        self.server.confirmations.consume(project,dict(ticket=payload.get("ticket"),confirmed=current))
+                    result=studio_tools.execute(project,cmd,payload)
+                    if cmd=="prompt":
+                        result=dict(spec=result,prefix=dsh_local.PREFIX,
+                                    ticket=self.server.confirmations.issue(project,result))
                     return self.send_data(json.dumps(result,ensure_ascii=False,allow_nan=False).encode())
                 if self.path=="/export":
                     with tempfile.TemporaryDirectory() as folder:
@@ -199,7 +238,7 @@ class Handler(BaseHTTPRequestHandler):
                         result=action(self.server.root,self.path[1:],payload)
             self.send_data(json.dumps(result,ensure_ascii=False).encode())
         except Exception as exc:
-            reason=str(exc) if isinstance(exc,ValueError) else "读取或保存失败，请检查文件和项目状态。"
+            reason=str(exc) if isinstance(exc,(ValueError,dsh_local.DshFailure)) else "读取或保存失败，请检查文件和项目状态。"
             self.send_data(json.dumps(reason).encode(),status=400)
 
 
@@ -207,6 +246,7 @@ def server(root):
     root.mkdir(exist_ok=True,parents=True)
     http=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     http.lock=Lock()
+    http.confirmations=Confirmations()
     http.root=root
     http.local="127.0.0.1:"+str(http.server_port)
     http.active=time.monotonic()

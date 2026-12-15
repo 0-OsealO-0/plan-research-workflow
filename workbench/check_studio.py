@@ -138,9 +138,18 @@ def check(root, url, shots):
         page.click("#record")
         page.wait_for_selector("#records")
         assert "1 点RMSE=0V" in page.input_value("#records")
-        with patch.object(dsh_local,"ask",return_value=dict(answer="据摘录“仅有两次观察”，证据有限。")) as mock:
+        with patch.object(dsh_local,"probe",return_value=dict(ready=True,message="测试环境")) as probe, patch.object(dsh_local,"ask",return_value=dict(answer="据摘录“仅有两次观察”，证据有限。")) as mock:
             page.click("#lab")
+            probe.return_value=dict(ready=False,message="未找到 Node.js")
             page.click("#discuss")
+            page.click("#prepare")
+            page.wait_for_selector("#consent")
+            assert page.is_disabled("#send") and not mock.called
+            assert page.text_content("#prefix")==dsh_local.PREFIX
+            page.click("#dismiss")
+            probe.return_value=dict(ready=True,message="模拟依赖已安装")
+            page.click("#probe")
+            page.wait_for_selector("#availability:has-text('模拟依赖已安装')")
             page.click("#prepare")
             page.wait_for_selector("#consent")
             spec=json.loads(page.inner_text("#spec"))
@@ -157,6 +166,20 @@ def check(root, url, shots):
             assert mock.call_count==1
             assert mock.call_args.args[0]["context"]["实验摘要"]==summary
             assert "实验记录" in page.inner_text("#reply")
+            previous=page.inner_text("#reply")
+            mock.side_effect=dsh_local.DshFailure("等待 DSH 超过 240 秒")
+            page.fill("#question","还能比较什么？")
+            page.click("#prepare")
+            page.click("#send")
+            page.wait_for_selector("#retry")
+            assert mock.call_count==2 and "240 秒" in page.inner_text("#sendState")
+            assert page.inner_text("#reply")==previous
+            assert page.input_value("#question")=="还能比较什么？"
+            page.click("#retry")
+            page.wait_for_selector("#consent")
+            assert mock.call_count==2
+            page.click("#dismiss")
+            mock.side_effect=None
             mock.reset_mock()
             page.select_option("#mode",index=2)
             page.fill("#question","能否外推？")
