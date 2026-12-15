@@ -30,13 +30,24 @@ def check(root, url, shots):
         page.click("#applyProfile")
         page.wait_for_selector("#profilePane",state="hidden")
         page.click("#examples button")
-        page.click("#start")
+        page.focus("#raw")
+        page.keyboard.press("Control+Enter")
+        page.wait_for_selector("#title:focus")
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#raw:focus")
+        assert "课程论文" in page.input_value("#raw")
+        page.keyboard.press("Control+Enter")
         page.fill("#title","语音降噪与音色保留")
         page.click("#create")
         page.wait_for_selector("#steps label")
         assert page.locator("#phase").input_value()=="write"
         body="## 研究问题\n改变平均窗宽，语音里的短促变化还能保留多少？\n## 方法\n用同一段合成信号，比较不同窗宽下的重建误差与处理时间。\n## 结果\n平均耗时为19ms。"
         page.fill("#draft",body)
+        page.keyboard.press("Alt+j")
+        page.keyboard.press("Control+End")
+        page.keyboard.press("Control+s")
+        page.wait_for_selector("main:not([inert]) #draft:focus")
+        assert page.locator("#draft").evaluate("e=>e.selectionStart===e.value.length")
         page.check("#steps input")
         page.wait_for_selector("#state:has-text('已保存')")
         page.select_option("#phase","idea")
@@ -110,6 +121,10 @@ def check(root, url, shots):
         assert page.locator("#chart div").count()==5
         assert "5 点" in page.inner_text("#interpret")
         shot("lab")
+        for width in (320,390,760):
+            page.set_viewport_size(dict(width=width,height=740))
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),("lab",width)
+        page.set_viewport_size(dict(width=1280,height=820))
         page.select_option("#dataset","csv")
         page.set_input_files("#csv",dict(name="测量.csv",mimeType="text/csv",
             buffer=("测量,参考\n"+"1,1\n2,2\n"*10).encode()))
@@ -160,7 +175,7 @@ def check(root, url, shots):
             page.click("#retain")
             page.wait_for_selector("#retain",state="hidden")
             assert "模拟记录" in page.text_content("#saved")
-        for width in [390,830]:
+        for width in [320,390,830]:
             page.set_viewport_size(dict(width=width,height=800))
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
         page.set_viewport_size(dict(width=1280,height=820))
