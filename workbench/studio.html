@@ -76,6 +76,18 @@ progress{accent-color:var(--ink)}
  .main{padding:10px 12px}
  #welcome{padding:12px}
 }
+#channelBox,#consent{padding:14px;background:white;border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow-wrap:anywhere}
+#apiPanel label{display:block;margin:10px 0}
+#apiPanel input:not([type=checkbox]){display:block;width:100%;margin-top:4px}
+#mentorPane pre{white-space:pre-wrap;overflow-wrap:anywhere}
+#destination{font-weight:600;color:var(--rust)}
+#trial{margin:0 4% 22px;padding:14px 18px;background:#e9efea;border-radius:12px}
+#trial summary{cursor:pointer;color:var(--ink);font-weight:600}
+.trialRoutes{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trialRoutes button{background:white;text-align:left;padding:15px;line-height:1.6}
+.trialRoutes button:hover{background:#fff7e9}
+.trialRoutes small{display:block;margin-top:6px}
+@media(max-width:780px){#trial{margin:12px 6px;padding:12px}.trialRoutes{grid-template-columns:1fr}}
 </style>
 <header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#143f40"/><circle cx="14" cy="12" r="3.3" fill="#ffa878"/><path d="M6 26 15 18 21 23 30 12 35 19M9 31 15 26 21 31 30 20 34 26" fill="none" stroke="#fff8e6" stroke-width="2.2" stroke-linejoin="round"/></svg><strong>研迹</strong><small>YANJI　 /　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
@@ -89,6 +101,13 @@ progress{accent-color:var(--ink)}
 <div class="box" id="profilePane" hidden><h3>选取先见画像字段</h3>
 <p class="sub">只将勾选项用于本次选题推荐，确认建项时才会保存。不会发送到模型。</p>
 <div id="profileFields"></div><div class="row"><button id="applyProfile" class="main">使用所选字段</button><button id="dropProfile">清除画像</button></div></div>
+<details id="trial"><summary>第一次来？用示例试五分钟　·　无需账号</summary>
+<p class="sub">选一条练习，会在本机新建独立项目。示例都是虚构的，不需要上传文件或调用 AI。随时可以返回首页，稍后从项目列表继续。</p>
+<div class="grid trialRoutes">
+<button id="tryIdea"><b>从好奇心开始</b><small>座位远近会影响 Wi-Fi 吗？写一个可以验证的问题。</small></button>
+<button id="tryData"><b>读懂一张图</b><small>用模拟信号比较降噪效果，找出误差最小的一组。</small></button>
+<button id="tryDraft"><b>检查一份初稿</b><small>报告里有一处数字抄错了。试试「交稿检查」。</small></button>
+</div></details>
 <div id="shelf"><div id="recent"><h2>继续上次的研究</h2><div id="projects" class="list"></div></div>
 <div id="ideas"><div class="row"><h2>没想法？挑一个问题试试</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
 <section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认第一步</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
@@ -136,9 +155,24 @@ progress{accent-color:var(--ink)}
 <p id="scopeHint" role="status"></p></div>
 <pre id="experimentContext" hidden></pre><textarea id="question" rows="2" placeholder="填写要向导师请教的问题"></textarea>
 <div id="citation" hidden><input id="source" placeholder="出处和页码"><textarea id="excerpt" rows="3" placeholder="原文摘录"></textarea></div>
-<div class="row"><button id="probe">检查本机环境</button><small>仅检查安装文件，不调用模型</small></div>
+<div id="channelBox">
+<label>问答方式　<select id="channel"><option value="manual">复制给我的 AI</option><option value="api">自定义 API</option><option value="dsh">DSH 桌面端</option></select></label>
+<div id="apiPanel" hidden>
+<p class="sub">兼容 Chat Completions 的非流式接口。请只填写你信任的服务商提供的完整地址。密钥将随每次确认的请求发给该地址。</p>
+<label>完整接口地址<input id="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="https://example.com/v1/chat/completions"></label>
+<label>模型名称<input id="modelName" autocomplete="off" placeholder="按服务商提供的名称填写"></label>
+<label>API Key<input id="secret" type="password" autocomplete="new-password" placeholder="仅本机回环服务可留空"></label>
+<label><input id="persist" type="checkbox"> 用 Windows 加密保存，替换本机旧配置</label>
+<p class="sub">默认仅在本地服务运行期间使用。关页面后服务可能仍运行一小时。临时使用不会删除旧配置。共享电脑请使用后清除。</p>
+<div class="row"><button id="applyApi">应用配置</button><button id="loadApi">读取已保存配置</button><button id="forgetApi">清除配置与密钥</button></div>
+<p id="configStatus" role="status"></p><button id="testApi" disabled>预览连接测试</button>
+</div>
+<div class="row" hidden id="dshPanel"><button id="probe">检查本机环境</button><small>仅检查安装文件，不调用模型</small></div>
 <p id="availability" role="status" class="sub"></p>
-<button id="prepare">预览发送内容</button><div id="consent" hidden><p>DSH 可能调用远程模型并产生费用。请核对以下内容，移除私密资料。</p><p class="sub">下方包括研迹附加的指令与任务。预览有效期 10 分钟，每次发送都需重新确认。</p><pre id="prefix"></pre><pre id="spec"></pre><button id="send" class="main">确认发送给 DSH</button><button id="dismiss">取消</button></div>
+<button id="prepare">预览要复制的内容</button></div>
+<div id="consent" hidden><p id="destination"></p><p class="sub" id="privacy"></p><pre id="prefix"></pre><pre id="spec"></pre>
+<button id="send" class="main">确认发送给 DSH</button><button id="copyTask" class="main">复制到剪贴板</button><button id="dismiss">取消</button>
+<div id="pastePanel" hidden><label>把 AI 的回复粘贴到这里<textarea id="pasted" rows="5" maxlength="64000" autocomplete="off"></textarea></label><button id="usePaste">作为待核实回答</button></div></div>
 <div id="sendState" role="status"></div><button hidden id="retry">重新预览</button>
 <pre id="reply"></pre><button id="retain" hidden>存为待核实建议</button><details><summary>已保存的导师笔记</summary><pre id="saved"></pre></details></div>
 <div class="row bar"><button id="load">导入 Word</button><input hidden type="file" id="file" accept=".docx"><button id="diagnose">交稿检查</button><button id="download">导出 Word</button></div>
@@ -221,6 +255,34 @@ async function home(){
  for(const [k,v] of [['课程论文','两周后交一篇电子信息课程论文，不少于3000字，还没选题。'],['已有数据','已有实验数据，先分析按时间排序的 CSV'],['已有初稿','我有课程报告初稿，帮我修改'],['整理文献','我想读文献，对比不同研究的方法与结论。'],['准备答辩','下周五答辩，帮我梳理讲稿。']])item('examples',k,'',()=>fill(v))
  topics()
 }
+async function startTrial(route){
+ const [title,stage,raw,tip]={
+  idea:['教室里的 Wi-Fi','explore','座位离路由器越远，网络延迟就越高吗？','在研究笔记里写下要改变的条件、要测的量，以及一个要保持不变的条件。'],
+  data:['平滑能消除噪声吗','experiment','已有数据，比较不同窗口对模拟信号的平滑效果。','信号里人为加了噪声。点「运行比较」，看看哪组最接近原始信号。RMSE 越小，误差越小。'],
+  draft:['找出抄错的数字','write','核对合成课程报告的数字。','点「交稿检查」，对照「课程要求与实验记录」修改原句。再检查一次，看看提示是否消失。']
+ }[route]
+ const project=await api('create',{title:'练习 · '+title,stage,kind:'课程报告',raw,end:''})
+ render(project)
+ if(route==='draft'){
+  el('draft').value='## 观察方法\n同一设备在教室后排做了三次模拟测试。\n\n## 结果\n平均延迟为21ms。\n\n## 局限\n仅为练习数据，不能推断真实网络表现。'
+  el('records').value='平均延迟=12ms'
+  modified();await save()
+ }else if(route==='data'){
+  tab('lab');await refreshRuns()
+ }else{
+  el('draft').value='## 我的猜想\n'+raw+'\n\n## 我想改变的条件\n\n## 我会测量什么\n\n## 保持不变的条件\n'
+  modified();await save()
+ }
+ el('welcome').hidden=false
+ el('firstTip').textContent=tip
+ el('goFirst').hidden=true
+ el('dismissTip').textContent='知道了'
+ el('dismissTip').onclick=()=>el('welcome').hidden=true
+ el('trial').open=false
+}
+on('tryIdea',()=>startTrial('idea'))
+on('tryData',()=>startTrial('data'))
+on('tryDraft',()=>startTrial('draft'))
 on('more',topics);on('change',home);on('back',home)
 let hasSeries=false
 function firstMove(stage,raw){
@@ -269,6 +331,7 @@ function progress(){
  el('today').textContent=n===4?'本阶段已完成':doc.steps[doc.done.indexOf(false)][0]
 }
 function render(d){
+ el('goFirst').hidden=false;el('dismissTip').textContent='稍后再做'
  el('welcome').hidden=true
  resetTools()
  el('ledger').hidden=d.stage!=='write';el('ledger').open=false;clearLedger()

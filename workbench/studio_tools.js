@@ -9,6 +9,7 @@ function tab(name){
 }
 let comparison=null
 function resetTools(){
+ invalidate();el('secret').value=''
  activeMode=-1;lastTurn=null;modeDrafts={};generation++
  clearContext()
  el('sendState').textContent=''
@@ -208,7 +209,7 @@ function updateScope(){
  const chosen=chosenTurns()
  const parts=chosen.map((row,i)=>'R'+(i+1)+(row.answer?' 问答':' 问题'))
  if(el('shareProgress').checked)parts.push('当前进度')
- el('scopeHint').textContent=parts.length?'本轮附加　'+parts.join(' · '):'本轮只发送你填写的问题和固定指令。'
+ el('scopeHint').textContent=parts.length?'本轮附加　'+parts.join(' · '):'本轮只包含你填写的问题和固定指令。'
 }
 function progressChanged(){
  invalidate()
@@ -258,7 +259,12 @@ function showTurns(){
  progressChanged();updateScope()
 }
 el('shareProgress').onchange=updateScope
-function invalidate(){proposal=null;el('consent').hidden=true}
+function invalidate(){
+ proposal=null
+ el('consent').hidden=true
+ el('pasted').value=''
+ el('spec').textContent=el('prefix').textContent=''
+}
 function localAdvice(){
  invalidate()
  const mode=el('mode').selectedIndex
@@ -293,20 +299,67 @@ on('discuss',async()=>{
  await openMentor()
 })
 on('mentor',openMentor)
+let apiConfig=null
+function channel(){return el('channel').value}
+function resetAnswer(){
+ generation++;lastTurn=null;invalidate()
+ el('reply').textContent=el('sendState').textContent=''
+ el('retain').hidden=el('retry').hidden=true
+}
 async function probe(){
- const current=doc,info=await tool('probe')
- if(doc!==current)return
+ const current=doc,type=channel()
+ el('prepare').textContent=type==='manual'?'预览要复制的内容':'预览发送内容'
+ el('apiPanel').hidden=type!=='api'
+ el('dshPanel').hidden=type!=='dsh'
+ if(type!=='dsh'){
+  el('send').disabled=false
+  el('availability').textContent=type==='manual'?'不需要安装 DSH。预览任务，复制到你常用的 AI，再把回复粘贴回来。':'仅在你核对预览并确认后连接。'
+  return
+ }
+ const info=await tool('probe')
+ if(doc!==current||channel()!==type)return
  el('availability').textContent=info.message
  el('send').disabled=!info.ready
 }
 on('probe',probe)
+el('channel').onchange=()=>guard(async()=>{
+ resetAnswer()
+ el('secret').value=''
+ await probe()
+})
+function resetConfig(){
+ resetAnswer()
+ apiConfig=null
+ el('testApi').disabled=true
+ el('configStatus').textContent='请应用或读取配置。'
+}
+for(const id of ['endpoint','modelName','secret','persist'])el(id).oninput=resetConfig
+async function configure(op){
+ resetConfig()
+ const fields=op==='set'?{url:el('endpoint').value,model:el('modelName').value,key:el('secret').value,persist:el('persist').checked}:{}
+ el('secret').value=''
+ const config=await tool('settings',{op,...fields})
+ if(op==='forget'){
+  el('endpoint').value=el('modelName').value=''
+  el('persist').checked=false
+  el('configStatus').textContent='已清除本机配置。已发出的请求无法撤回。'
+  return
+ }
+ apiConfig=config
+ el('endpoint').value=config.url
+ el('modelName').value=config.model
+ el('persist').checked=false
+ el('configStatus').textContent=(config.saved?'本机加密配置已启用':'临时配置已启用')+' · 尚未连接'
+ el('testApi').disabled=false
+}
+on('applyApi',()=>configure('set'))
+on('loadApi',()=>configure('load'))
+on('forgetApi',()=>configure('forget'))
+on('testApi',()=>prepare(true))
 async function openMentor(){
  if(dirty)await save()
  tab('mentor')
  guide=await tool('guide')
- el('advice').textContent=guide.action
- if(mode===0)progressChanged()
- if(mode!==0)el('standard').textContent='完成标准　'+guide.standard
  await probe()
  el('saved').textContent=guide.notes.join('\n\n')||'还没有保存建议。'
  localAdvice()
@@ -317,44 +370,89 @@ function query(){
  const mode=el('mode').selectedIndex
  return {...(mode===0?{history:chosenTurns(),progress:el('shareProgress').checked}:{}),...(mode===3?comparison:{}),mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
 }
-async function prepare(){
+async function prepare(test=false){
+ if(pending)return
  invalidate()
+ const type=channel(),manual=type==='manual'
+ if(type==='api'&&!apiConfig)throw Error('请先应用或读取配置。')
  if(dirty)await save()
  await probe()
- proposal=await tool('prompt',query())
- el('spec').textContent=JSON.stringify(proposal.spec,null,2)
- el('prefix').textContent=proposal.prefix
+ const request=test?{test:true}:query()
+ if(type==='api'){
+  request.handle=apiConfig.handle
+  proposal=await tool('apiPreview',request)
+  el('destination').textContent=(test?'测试连接 · ':'发送至 ')+proposal.url+' · '+apiConfig.model
+  el('prefix').textContent='POST · '+(el('endpoint').value.startsWith('http:')?'本机 HTTP · ':'HTTPS · ')+'如已配置密钥，将在认证头中发送。'
+  el('spec').textContent=JSON.stringify(proposal.body,null,2)
+ }else{
+  proposal=await tool(manual?'manual':'prompt',request)
+  el('prefix').textContent=manual?'请作为科研导师，仅根据下面的文字回答。不要使用工具或访问其他文件。':proposal.prefix
+  const spec=proposal.spec
+  el('spec').textContent=manual?[spec.task,...Object.entries(spec.context).map(([k,v])=>k+'　'+(typeof v==='object'?JSON.stringify(v,null,2):v)),spec.accept].join('\n\n'):JSON.stringify(spec,null,2)
+  el('destination').textContent=manual?'只复制下面的指令和任务':'发送给 DSH 桌面端，可能调用远程模型'
+ }
+ Object.assign(proposal,{request,type,test})
+ el('privacy').textContent=manual?'请先移除私密信息。剪贴板可能保留或同步内容，粘贴到其他服务前请再次核对。':'请核对完整内容与目的地。可能产生费用，预览 10 分钟内有效，确认一次只发送一次。'
+ el('send').hidden=manual
+ el('send').textContent=test?'确认发送测试':type==='api'?'确认发送给此服务':'确认发送给 DSH'
+ el('copyTask').hidden=el('pastePanel').hidden=!manual
  el('consent').hidden=false
  el('retry').hidden=true
  el('sendState').textContent=el('send').disabled?'本机环境不完整，发送已禁用。修复后可重新检查。':'尚未发送。'
+ el('consent').scrollIntoView({block:'nearest'})
 }
-on('prepare',prepare)
-on('retry',prepare)
-el('dismiss').onclick=()=>{invalidate();el('sendState').textContent='已取消，未发送。'}
+on('prepare',()=>prepare(false))
+on('retry',()=>prepare(false))
+el('dismiss').onclick=()=>{invalidate();el('sendState').textContent='已取消本次预览。'}
+el('copyTask').onclick=async()=>{
+ const current=proposal
+ if(current?.type!=='manual')return
+ try{
+  await navigator.clipboard.writeText(el('prefix').textContent+'\n\n'+el('spec').textContent)
+  if(current===proposal)el('sendState').textContent='已复制。研迹未向外发送，请粘贴到你选择的 AI。'
+ }catch{
+  if(current===proposal)el('sendState').textContent='剪贴板不可用，请手动选中上方指令和任务复制。'
+ }
+}
+function displayReply(request,result,source){
+ lastTurn={question:request.question,answer:result.answer,history:request.history||[]}
+ if(request.mode===0)showTurns()
+ el('sendState').textContent='已收到'+source+'回复。请核对后再使用。'
+ el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.mode===3?'\n实验记录 '+request.run+'\n'+el('experimentContext').textContent:'')+(request.source?'\n出处　'+request.source:'')
+ el('retain').hidden=false
+}
+on('usePaste',async()=>{
+ if(proposal?.type!=='manual')return
+ const answer=el('pasted').value.trim()
+ if(!answer)throw Error('请粘贴一条回答。')
+ const request=proposal.request
+ invalidate()
+ displayReply(request,{answer,note:'手动带回 · 请自行核对来源与引用。'},'手动粘贴的')
+})
 el('send').onclick=async()=>{
- if(pending||!proposal||el('send').disabled)return
- const request={...query(),confirmed:proposal.spec,ticket:proposal.ticket},original=doc,token=generation,trace=el('experimentContext').textContent
+ if(pending||!proposal||proposal.type==='manual'||el('send').disabled)return
+ const {request,type,test,spec,ticket}=proposal,original=doc,token=generation
+ const label=type==='api'?'兼容 API':'DSH'
  invalidate();pending=true;el('prepare').disabled=true
  const previousHidden=el('retain').hidden
  el('retain').hidden=true
  const state=el('sendState'),start=Date.now()
- const tick=()=>{if(doc===original&&token===generation)state.textContent='等待 DSH 回复 · '+Math.floor((Date.now()-start)/1000)+' 秒。可继续写作，切换阶段或项目后不再显示本次回复。'}
+ const tick=()=>{if(doc===original&&token===generation)state.textContent='等待 '+label+' 回复 · '+Math.floor((Date.now()-start)/1000)+' 秒。切换项目或方式不会撤回已发送请求。'}
  tick()
  const timer=setInterval(tick,1000)
  try{
-  const result=await tool('ask',request)
+  const result=await tool(type==='api'?'apiSend':'ask',{...request,confirmed:spec,ticket})
   if(doc!==original||token!==generation)return
-  lastTurn={question:request.question,answer:result.answer,history:request.history||[]}
-  if(request.mode===0)showTurns()
-  state.textContent='本次已收到 DSH 回复。请核对后再使用。'
-  el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.mode===3?'\n实验记录 '+request.run+'\n'+trace:'')+(request.source?'\n出处　'+request.source:'')
-  el('retain').hidden=false
+  if(test){
+   el('retain').hidden=previousHidden
+   el('configStatus').textContent=state.textContent='已收到有效格式的测试回复，未发送项目材料。'
+  }else displayReply(request,result,label)
  }catch(e){
   if(doc!==original||token!==generation)return
   el('retain').hidden=previousHidden
   const reason=e instanceof TypeError?'与本地服务连接中断，无法确认本次请求结果。':e.message
   state.textContent=reason+' 未自动重试。'+(el('reply').textContent?'下方保留的是上一次回复。':'仍可使用离线指南。')
-  el('retry').hidden=false
+  el('retry').hidden=test
  }finally{clearInterval(timer);pending=false;el('prepare').disabled=false}
 }
 on('retain',async()=>{

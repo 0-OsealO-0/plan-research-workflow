@@ -4,6 +4,8 @@ import hashlib
 import series
 import secrets
 import dsh_local
+import mentor_api
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
@@ -323,6 +325,25 @@ class Handler(BaseHTTPRequestHandler):
                 if self.path.startswith("/tool/"):
                     project=projects(self.server.root)[payload["id"]]
                     cmd=self.path[6:]
+                    if cmd=="manual":
+                        spec=studio_tools.execute(project,"prompt",payload)
+                        return self.send_data(json.dumps(dict(spec=spec)).encode())
+                    if cmd=="settings":
+                        info=self.server.settings.change(payload)
+                        return self.send_data(json.dumps(info).encode())
+                    if cmd in ("apiPreview","apiSend"):
+                        config=self.server.settings.snapshot(payload.get("handle"))
+                        spec=None if payload.get("test") is True else studio_tools.execute(project,"prompt",payload)
+                        packet=mentor_api.packet(config,spec)
+                        if cmd=="apiPreview":
+                            result=dict(url=packet["url"],body=packet["body"],
+                                        ticket=self.server.confirmations.issue(project,packet))
+                        else:
+                            self.server.confirmations.consume(project,dict(ticket=payload.get("ticket"),confirmed=packet))
+                            answer=mentor_api.send(config,packet["body"])
+                            note=studio_tools.coach.quote_note(answer,payload["excerpt"]) if spec and payload["mode"]==2 else ""
+                            result=dict(answer=answer,note=note)
+                        return self.send_data(json.dumps(result).encode())
                     if cmd=="ask":
                         # Rebuild locally: a JS round trip turns 0.0 into 0.
                         current=studio_tools.execute(project,"prompt",payload)
@@ -351,11 +372,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_data(json.dumps(reason).encode(),status=400)
 
 
-def server(root):
+def server(root,settings_path=None):
     root.mkdir(exist_ok=True,parents=True)
     http=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     http.lock=Lock()
     http.confirmations=Confirmations()
+    http.settings=mentor_api.Settings(settings_path or root/"test-api.bin")
     http.root=root
     http.local="127.0.0.1:"+str(http.server_port)
     http.active=time.monotonic()
@@ -380,7 +402,7 @@ if __name__=="__main__":
             assert b"resetTools" in (HERE/"studio_tools.js").read_bytes()
             app.shutdown()
         sys.exit(0)
-    with server(lab.ROOT) as app:
+    with server(lab.ROOT,Path(os.environ["LOCALAPPDATA"])/"YanjiStudio"/"mentor.bin") as app:
         webbrowser.open("http://"+app.local+"/")
         while time.monotonic()-app.active<3600:
             app.handle_request()

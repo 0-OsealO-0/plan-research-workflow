@@ -158,6 +158,7 @@ def check(root, url, shots):
             page.click("#lab")
             probe.return_value=dict(ready=False,message="未找到 Node.js")
             page.click("#discuss")
+            page.select_option("#channel","dsh")
             page.click("#prepare")
             page.wait_for_selector("#consent")
             assert page.is_disabled("#send") and not mock.called

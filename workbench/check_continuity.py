@@ -59,6 +59,7 @@ def check(root,url,mock,shots):
         page.fill("#draft","不应发送的私人草稿占位符")
         page.click("#mentor")
         page.wait_for_selector("#continuity")
+        page.select_option("#channel","dsh")
         q="降噪后如何量化音色变化？"
         answer="比较频谱差异，并保留未处理的对照。"
         mock.return_value={"answer":answer}
@@ -156,6 +157,7 @@ def check(root,url,mock,shots):
                 page.wait_for_selector("#unresolved:has-text('2 个')")
                 assert page.input_value("#question")=="" and not page.is_visible("#consent")
                 assert page.locator("#continuity input:checked").count()==0
+                page.select_option("#channel","dsh")
                 page.fill("#question","从头开始")
                 assert preview()["context"]=={"问题":"从头开始"} and mock.call_count==3
             finally:
