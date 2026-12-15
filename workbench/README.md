@@ -124,3 +124,7 @@ python workbench/build.py --snapshot project/v2/snapshot.json --paper project/pa
 在首页使用 Ctrl + Enter 预览任务，Esc 返回原输入。工作区按 Alt + J 进入正文，Ctrl + S 保存并保留光标。小屏可点「跳到正文」。Esc 可关闭导师发送预览或文档导入预览。输入法组词时不拦截快捷键。
 
 合成项目回归检查了 320、390、760 像素实验页和 320、390、830 像素导师页的水平溢出，以及键盘建项、返回、保存与光标位置。
+
+### Preview 3 交付验收
+
+运行 `python workbench/check_studio.py`。三个独立合成项目均通过交稿检查流程、重新打开与导出 Word 回读。新手路线检查课程报告期限，CSV 路线检查实验阶段转入实验报告、选定指标与原始笔记保留，已有文稿路线检查导入、修订以及原件字节不变。测试中的保存冲突会按预期出现一次 HTTP 400。

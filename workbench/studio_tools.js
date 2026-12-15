@@ -100,6 +100,7 @@ el('csv').onchange=()=>guard(async()=>{
  for(const n of data.names)for(const id of ['column','reference'])el(id).add(new Option(n,n))
 })
 function seriesView(){
+ el('record').textContent=doc.stage==='write'?'加入实验记录':'转到实验报告并加入记录'
  const run=experiments[el('runs').selectedIndex]
  el('results').hidden=!run
  if(!run)return
@@ -149,9 +150,17 @@ on('run',async()=>{
  }finally{note('已保存到本机')}
 })
 on('record',async()=>{
- if(doc.stage!=='write')throw Error('运行记录已保留。切换到写作阶段后，可把选定的指标加入交稿检查。')
+
  const r=experiments[el('runs').selectedIndex]
  const lines=measurements().map(([name,v,u])=>name+el('metric').value+'='+v+u)
+ if(doc.stage!=='write'){
+  el('phase').value='write'
+  el('format').value='实验报告'
+  try{await save(true)}catch(error){
+   el('phase').value=doc.stage;el('format').value=doc.kind
+   throw error
+  }
+ }
  el('records').value+='\n# '+(r.demo?'合成练习':'实验')+' '+r.key+'\n'+lines.join('\n')
  modified();await save();tab('editing');el('standards').open=true
 })

@@ -203,11 +203,83 @@ def check(root, url, shots):
         b.close()
 
 
+def three_paths(folder,url):
+    """Separate synthetic projects, from intake through reopen and DOCX export."""
+    cases=[
+        ("新手", "两周后交课程报告，还没选题", "write"),
+        ("数据", "已有实验数据，先分析 CSV", "experiment"),
+        ("文稿", "我有课程报告初稿，帮我修改", "write"),
+    ]
+    with sync_playwright() as engine:
+        browser=engine.chromium.launch(channel="msedge",headless=True)
+        for name,request,phase in cases:
+            page=browser.new_page(viewport=dict(width=900,height=780))
+            page.set_default_timeout(7000)
+            page.goto(url)
+            page.fill("#raw",request)
+            page.click("#start")
+            page.fill("#title",name)
+            page.click("#create")
+            page.wait_for_selector("#steps label")
+            assert page.input_value("#phase")==phase
+            if name=="新手":
+                assert page.input_value("#deadline")
+                body="## 选题\n教室位置会影响网络延迟吗？\n## 方法\n同一设备在两个座位交替测量。"
+            elif name=="数据":
+                page.fill("#draft","保留实验笔记")
+                page.click("#lab")
+                page.select_option("#dataset","csv")
+                page.set_input_files("#csv",dict(name="数列.csv",mimeType="text/csv",
+                    buffer=("输入,基线\n"+"1,1\n2,2\n"*12).encode()))
+                page.wait_for_selector("#rows:has-text('24')")
+                page.select_option("#reference","基线")
+                page.fill("#windows","1,3")
+                page.fill("#unit","V")
+                page.click("#run")
+                page.click("#record")
+                page.wait_for_selector("#records")
+                assert page.input_value("#format")=="实验报告"
+                assert "1 点RMSE=0V" in page.input_value("#records")
+                body="## 结果\n1 点RMSE为0V。"
+            else:
+                original=folder/"original.docx"
+                manuscript_io.export(original,"## 方法\n原始文本")
+                before=original.read_bytes()
+                page.set_input_files("#file",original)
+                page.click("#replace")
+                page.wait_for_selector("#importer",state="hidden")
+                assert "原始文本" in page.input_value("#draft")
+                body="## 方法\n修订文本"
+            page.fill("#draft",body)
+            page.click("#diagnose")
+            page.wait_for_selector("#report")
+            assert "不一致" not in page.inner_text("#report")
+            page.click("#back")
+            page.locator("#projects button").filter(has_text=name).first.click()
+            page.wait_for_selector("#draft")
+            assert page.input_value("#draft")==body
+            with page.expect_download() as download:
+                page.click("#download")
+            dest=folder/(name+".docx")
+            download.value.save_as(dest)
+            assert manuscript_io.load(dest)[0].strip()==body
+            if name=="文稿":
+                assert before==original.read_bytes()
+            if name=="数据":
+                page.select_option("#phase","experiment")
+                page.wait_for_selector("#heading:has-text('研究笔记')")
+                assert page.input_value("#draft")=="保留实验笔记"
+            page.close()
+            print(name,"OK")
+        browser.close()
+
+
 if __name__=="__main__":
     with TemporaryDirectory() as folder,studio.server(Path(folder)) as http:
         Thread(target=http.serve_forever,daemon=True).start()
         try:
             check(Path(folder),"http://"+http.local,Path(sys.argv[1]) if len(sys.argv)>1 else None)
+            three_paths(Path(folder),"http://"+http.local)
         finally:
             http.shutdown()
     print("studio OK")
