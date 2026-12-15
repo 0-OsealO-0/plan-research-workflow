@@ -119,8 +119,9 @@ def run(root,http,stub,shots):
         page.wait_for_selector("#report")
         assert "不一致" not in page.inner_text("#report")
         page.click("#back")
-        page.wait_for_selector("#projects button:nth-child(3)")
-        assert page.locator("#projects button").count()==3
+        page.wait_for_function("() => document.querySelectorAll('#projects .projectOpen').length === 3")
+        assert page.locator("#projects .projectOpen").count()==3
+        assert page.locator("#projects .projectMore").count()==3
         page.fill("#raw","下周交课程报告")
         page.click("#start")
         page.click("#create")

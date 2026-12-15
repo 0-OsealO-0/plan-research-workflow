@@ -141,9 +141,18 @@ def scripted(folder, data, code, groups):
 
 
 def run(project, path, expected, name, reference, unit, text, code=None, plan=None, tour=False):
-    folder = project / "runs" / lab.stamp()
-    folder.mkdir(parents=True)
-    record = dict(tour=tour, template="series", project=lab.read(project/"project.json"),
+    # Read the project before creating anything, and create only the run folder:
+    # mkdir(parents=True) here used to recreate a trashed project's old path as
+    # an empty zombie.  The root lock in studio_tools.execute protects the
+    # normal request path; this ordering also keeps failed preflight read-only.
+    metadata = lab.read(project/"project.json")
+    runs = project / "runs"
+    if lab._is_link(runs):
+        raise ValueError("实验目录异常，未创建运行记录。")
+    runs.mkdir(exist_ok=True)
+    folder = runs / lab.stamp()
+    folder.mkdir()
+    record = dict(tour=tour, template="series", project=metadata,
                   state="运行中", time=datetime.now().astimezone().isoformat(),
                   python=platform.python_version(), column=name, reference=reference,
                   source=path.name, mentor_plan=plan, sha256=expected, unit=unit, parameters=text)

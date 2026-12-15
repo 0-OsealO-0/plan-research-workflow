@@ -3,6 +3,8 @@ import os
 import json
 import csv
 import math
+import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -18,6 +20,9 @@ from build import HERE, bundle, read
 ROOT = Path.home() / "Documents" / "ResearchLab" / "projects"
 DEFAULT = dict(title="滑动平均的降噪代价", question="平均窗越长，重建波形就越准确吗？",
                hypothesis="保留 80 Hz 分量时，5 点窗比 11 点窗的重建误差更低。")
+TRASH = ".trash"
+TRASH_META = ".yanji-trash.json"
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _GUARDS = {}
 _GUARDS_LOCK = threading.Lock()
 _DEPTH = threading.local()
@@ -64,8 +69,8 @@ def _unlock_os(handle):
 def project_lock(root, timeout=8.0):
     """Serialize every cooperating Studio process for one library root.
 
-    The lock lives outside project folders so cleanup never invalidates it.
-    It is re-entrant only within the same thread.
+    The lock lives outside project folders so moving a project to Trash never
+    moves or invalidates the lock. It is re-entrant only within the same thread.
     Direct external edits to JSON files do not acquire this lock; guarded Studio
     commits re-check the on-disk revision immediately before replacing a file.
     """
@@ -112,6 +117,16 @@ def project_lock(root, timeout=8.0):
             handle.close()
 
 
+def _real_directory(path, parent):
+    """Only operate on an actual child directory, not a symlink or junction."""
+    path, parent = Path(path), Path(parent)
+    if _is_link(path) or not path.is_dir():
+        raise ValueError("项目目录不可用或不是普通文件夹，未作修改。")
+    if path.resolve().parent != parent.resolve():
+        raise ValueError("项目路径越过了书房边界，未作修改。")
+    return path
+
+
 def write(path, data):
     temp = path.with_suffix(".tmp-" + uuid4().hex)
     try:
@@ -137,6 +152,268 @@ def save(root, fields, project=None):
         project.mkdir(parents=True)
     write(project / "project.json", clean)
     return project
+
+
+def clean_title(value):
+    if not isinstance(value, str):
+        raise ValueError("项目名称必须是文字。")
+    title = value.strip()
+    if not title or len(title) > 80 or CONTROL.search(title):
+        raise ValueError("项目名称请填 1 到 80 字，不要包含换行或控制字符。")
+    return title
+
+
+def trash_root(root, create=False):
+    root = Path(root).resolve()
+    folder = root / TRASH
+    if _is_link(folder):
+        raise ValueError("回收站目录不是普通文件夹，已停止操作以保护项目外文件。")
+    if create:
+        folder.mkdir(exist_ok=True)
+    if folder.exists() and folder.resolve().parent != root:
+        raise ValueError("回收站路径越过书房边界，未作修改。")
+    return folder
+
+
+def _trash_entry(root, token, metadata=None):
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}", token):
+        raise ValueError("回收站条目无效，请刷新回收站后重试。")
+    folder = trash_root(root)
+    source = folder / token
+    _real_directory(source, folder)
+    meta_path = source / TRASH_META
+    if _is_link(meta_path):
+        raise ValueError("回收站条目的信息文件异常，未作修改。")
+    try:
+        info = read(meta_path) if meta_path.exists() else {}
+    except (OSError, ValueError):
+        info = {}
+    original = info.get("originalId") if metadata is None else metadata.get("originalId")
+    if not isinstance(original, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}", original):
+        original = token.split("--", 1)[0]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}", original):
+        raise ValueError("回收站条目的原始项目编号异常，未作修改。")
+    return source, original
+
+
+def list_trash(root):
+    folder = trash_root(root)
+    if not folder.exists():
+        return []
+    rows = []
+    for source in folder.iterdir():
+        if source.name.startswith(".") or _is_link(source) or not source.is_dir():
+            continue
+        try:
+            _real_directory(source, folder)
+            meta_path = source / TRASH_META
+            if _is_link(meta_path):
+                raise ValueError("异常链接")
+            meta = read(meta_path) if meta_path.exists() else {}
+            if not isinstance(meta, dict):
+                meta = {}
+            # project.json is user content and may already be missing after a
+            # damaged partial purge.  Keep the entry enumerable from the Trash
+            # marker so it can still be inspected, restored or purged again.
+            try:
+                project = read(source / "project.json")
+            except (OSError, ValueError, TypeError):
+                project = {}
+            raw_title = project.get("title") if isinstance(project, dict) else None
+            if not isinstance(raw_title, str):
+                raw_title = meta.get("title")
+            title = clean_title(raw_title)
+            deleted = meta.get("deletedAt") if isinstance(meta.get("deletedAt"), str) else datetime.fromtimestamp(source.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
+            rows.append(dict(token=source.name, id=str(meta.get("originalId") or source.name), title=title, deletedAt=deleted))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(rows, key=lambda row: (row["deletedAt"], row["token"]), reverse=True)
+
+
+def rename(root, pid, title):
+    """Change only project.json's display title; the stable folder id is untouched."""
+    title = clean_title(title)
+    with project_lock(root):
+        active = {p.parent.name: p.parent for p in Path(root).glob("*/project.json")
+                  if p.is_file() and not _is_link(p.parent) and p.parent.resolve().parent == Path(root).resolve()}
+        if pid not in active:
+            raise ValueError("项目已不在书房中，可能已被移入回收站。未作修改。")
+        project = _real_directory(active[pid], Path(root).resolve())
+        path = project / "project.json"
+        if _is_link(path):
+            raise ValueError("项目信息文件异常，未作修改。")
+        meta = read(path)
+        if not isinstance(meta, dict):
+            raise ValueError("项目信息文件格式异常，未作修改。")
+        meta["title"] = title
+        try:
+            write(path, meta)
+        except OSError as exc:
+            raise ValueError("重命名未完成，项目仍保留原名。请检查文件占用或磁盘状态。") from exc
+        return dict(id=pid, title=title)
+
+
+def trash(root, pid):
+    """Move one active project atomically into the recoverable local Trash."""
+    root = Path(root).resolve()
+    with project_lock(root):
+        active = {p.parent.name: p.parent for p in root.glob("*/project.json")
+                  if p.is_file() and not _is_link(p.parent) and p.parent.resolve().parent == root}
+        if pid not in active:
+            raise ValueError("项目已不在书房中，或已经移入回收站。未重复操作。")
+        project = _real_directory(active[pid], root)
+        folder = trash_root(root, create=True)
+        token = pid
+        if (folder / token).exists():
+            token = pid + "--" + uuid4().hex[:10]
+        target = folder / token
+        if _is_link(target):
+            raise ValueError("回收站目标路径异常，未移动项目。")
+        try:
+            os.rename(project, target)
+        except OSError as exc:
+            raise ValueError("移入回收站失败，项目仍在书房中，没有删除任何内容。请关闭占用文件后重试。") from exc
+        try:
+            # The project itself is already safely moved; metadata is convenient,
+            # and list_trash can still recover it from project.json if this fails.
+            write(target / TRASH_META, dict(originalId=pid, deletedAt=datetime.now().strftime("%Y-%m-%d %H:%M"), title=read(target / "project.json")["title"]))
+        except (OSError, ValueError, KeyError):
+            pass
+        return token
+
+
+def restore(root, token):
+    """Restore to the original stable id; never replace an existing active folder."""
+    root = Path(root).resolve()
+    with project_lock(root):
+        source, original = _trash_entry(root, token)
+        destination = root / original
+        if _is_link(destination):
+            raise ValueError("书房中的原路径不是普通文件夹，未恢复，也未覆盖。")
+        if destination.exists():
+            raise ValueError("书房里已有同一项目编号的目录，为免覆盖，项目仍完整保留在回收站。")
+        if destination.resolve().parent != root:
+            raise ValueError("恢复路径越过书房边界，未作修改。")
+        try:
+            os.rename(source, destination)
+        except OSError as exc:
+            raise ValueError("恢复失败，项目仍完整保留在回收站。请关闭占用文件的程序后重试。") from exc
+        try:
+            (destination / TRASH_META).unlink(missing_ok=True)
+        except OSError:
+            pass
+        return dict(id=original)
+
+
+def _check_tree_links(folder):
+    """Refuse deletion if any nested symlink or junction could redirect removal."""
+    for current, dirs, files in os.walk(folder, followlinks=False):
+        here = Path(current)
+        for name in [*dirs, *files]:
+            if _is_link(here / name):
+                raise ValueError("项目内含符号链接或目录联接。为保护项目外的原始文件，已拒绝永久删除。")
+
+
+def _remove_tree(folder):
+    """Delete an already checked tree without ever following a directory link."""
+    root = Path(folder)
+    protected = {TRASH_META, "project.json"}
+    for current, dirs, files in os.walk(folder, topdown=False, followlinks=False):
+        here = Path(current)
+        for name in files:
+            path = here / name
+            if _is_link(path):
+                raise ValueError("检测到符号链接或目录联接，已停止永久删除。")
+            # project.json makes the entry recognizable. Keep the index files
+            # until every user file/directory is gone; a read-only user file
+            # must fail BEFORE the entry loses its identity and disappears
+            # from the Trash listing during rollback.
+            if here == root and name in protected:
+                continue
+            path.unlink()
+        for name in dirs:
+            path = here / name
+            if _is_link(path):
+                raise ValueError("检测到符号链接或目录联接，已停止永久删除。")
+            path.rmdir()
+    # Only metadata remains at this point. Delete the optional display marker
+    # first and the project identity last.
+    for name in (TRASH_META, "project.json"):
+        path = root / name
+        if _is_link(path):
+            raise ValueError("检测到符号链接或目录联接，已停止永久删除。")
+        if path.is_file():
+            path.unlink()
+    root.rmdir()
+
+
+def _tree_counts(folder):
+    """Count regular files without following links, for honest partial-failure reports."""
+    files = dirs = 0
+    if not Path(folder).exists():
+        return files, dirs
+    for current, here_dirs, here_files in os.walk(folder, followlinks=False):
+        dirs += len(here_dirs)
+        files += sum(1 for name in here_files if not _is_link(Path(current) / name))
+    return files, dirs
+
+
+def purge(root, token):
+    """Permanently delete only a validated Trash entry, with explicit failures."""
+    root = Path(root).resolve()
+    with project_lock(root):
+        source, original = _trash_entry(root, token)
+        display_title = next((row["title"] for row in list_trash(root) if row["token"] == token),
+                             "项目记录（待核对）")
+        try:
+            _check_tree_links(source)
+        except OSError as exc:
+            raise ValueError("永久删除未开始：无法完整检查项目文件，内容仍保留在回收站。") from exc
+        total_files, total_dirs = _tree_counts(source)
+        staging = trash_root(root) / (".purging-" + uuid4().hex)
+        try:
+            os.rename(source, staging)
+        except OSError as exc:
+            raise ValueError("永久删除未开始：项目文件正被占用，内容仍完整保留在回收站。") from exc
+        try:
+            _remove_tree(staging)
+        except (OSError, ValueError) as exc:
+            rollback = False
+            try:
+                if staging.exists() and not source.exists():
+                    os.rename(staging, source)
+                    rollback = True
+            except OSError:
+                pass
+            remaining_files, _ = _tree_counts(source if rollback else staging)
+            removed_files = max(0, total_files - remaining_files)
+            if rollback:
+                # A failure during metadata removal (or an older interrupted
+                # purge) can leave no project.json. Rebuild only a visible
+                # Trash index marker, never fake or overwrite research data.
+                try:
+                    marker = source / TRASH_META
+                    indexed = False
+                    for candidate in (source / "project.json", marker):
+                        try:
+                            saved = read(candidate)
+                            if isinstance(saved, dict) and isinstance(saved.get("title"), str) and clean_title(saved["title"]):
+                                indexed = True
+                                break
+                        except (OSError, ValueError, TypeError):
+                            continue
+                    if not indexed:
+                        write(marker, dict(originalId=original, title=display_title,
+                                           deletedAt=datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                           recoveredAfterPartialDeletion=True))
+                except (OSError, ValueError, TypeError):
+                    # The original deletion failure still gets reported below.
+                    pass
+                if removed_files == 0:
+                    raise ValueError("永久删除未完成：有文件被占用或项目内含链接，没有删除文件，项目已完整保留在回收站。请关闭占用程序后重试。") from exc
+                raise ValueError(f"永久删除只完成了一部分：原有 {total_files} 个文件中已删除 {removed_files} 个，剩余 {remaining_files} 个已退回回收站。项目已不完整，请先核对剩余内容。") from exc
+            raise ValueError(f"永久删除未完成且无法退回原条目：原有 {total_files} 个文件，已删除 {removed_files} 个，仍有 {remaining_files} 个文件留在回收站的临时清理目录。请关闭占用程序后核对，不会显示为已删除成功。") from exc
+        return dict(token=token, deleted=True)
 
 
 def runs(project):

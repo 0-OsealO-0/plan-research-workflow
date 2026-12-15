@@ -127,6 +127,54 @@ progress{accent-color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.guideStudio,.guideStepBtn,.guideFrameBtn{scroll-behavior:auto;transition:none!important;animation:none!important}}
 .guideRetry{min-height:40px;margin:3px 0 4px;padding:7px 15px;border:1px solid #2f6c62;border-radius:10px;background:#eaf3ed;color:#174e49;font:inherit;font-size:13px;font-weight:bold;cursor:pointer}.guideRetry:hover{background:#dfeee5}.guideRetry:focus-visible{outline:2px solid #245e57;outline-offset:2px}.guideRetry:disabled{opacity:.55;cursor:wait}
 </style>
+<style>
+/* 轻量项目整理：一次只展开一个面板，不叠加对话框。 */
+.recentHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 16px}
+.recentHead h2{margin:0!important;margin-right:auto!important;min-width:0}
+.trashToggle{min-height:34px;padding:5px 11px;border:1px solid #d5dccf;border-radius:999px;background:#f5f7f0;color:#2c5850;font-size:13px;font-weight:600;white-space:nowrap}
+.trashToggle:hover,.trashToggle[aria-expanded="true"]{border-color:#8aa99a;background:#e9f1e9;color:#163f3d}
+.list .projectCard{position:relative;border-bottom:1px solid #e7e9e6;padding:0;overflow-wrap:anywhere}
+.projectTop{display:flex;align-items:stretch;gap:4px}
+.list .projectOpen{display:block;flex:1;width:auto;min-width:0;padding:14px 4px 14px 0;border-bottom:0;border-radius:0;text-align:left}
+.list .projectOpen:hover{padding-left:4px;color:#174e49}
+.projectOpen strong{font-weight:600}
+.list .projectMore{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;align-self:center;padding:0;border:1px solid transparent;border-radius:10px;background:transparent;color:#385b58;font-size:21px;line-height:1;letter-spacing:1px}
+.list .projectMore:hover,.list .projectMore[aria-expanded="true"]{padding-left:0;border-color:#cbd9d0;background:#edf3ef;color:#173f3d}
+.projectMenu,.projectEditor,.projectInfo,.projectDelete{margin:0 0 13px;padding:11px 12px;border:1px solid #d8dfd2;border-radius:13px;background:#fbfaf6;color:#233e3b;text-align:left;box-shadow:0 6px 18px #143f400a}
+.list .projectMenu>button{display:block;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:8px;background:transparent;text-align:left}
+.list .projectMenu>button:hover{padding-left:10px;background:#edf3ef}
+.projectMenu>button.danger{color:#913e25}
+.projectMenu>button.danger:hover{background:#fff0e7}
+.projectEditor label,.projectInfo h4{display:block;margin:0 0 7px;color:#1f4e48;font-size:14px;font-weight:700}
+.projectEditor input{width:100%;min-width:0;padding:9px 10px;border:1px solid #aebfba;border-radius:9px;background:white}
+.projectEditor input:focus-visible{outline:2px solid #a84927;outline-offset:1px}
+.projectActions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.list .projectActions button,.list .projectInfo button{width:auto;min-height:36px;padding:7px 12px;border:1px solid #c9d5cd;border-radius:9px;background:#fff;text-align:center;font-size:13px}
+.list .projectActions button.main{background:#174e49;color:#fff;border-color:#174e49}
+.list .projectActions button.dangerConfirm{background:#a4482a;color:#fff;border-color:#a4482a}
+.list .projectInfo dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 13px;margin:9px 0 0;font-size:14px}
+.projectInfo dt{color:#647672}
+.projectInfo dd{margin:0;min-width:0}
+.projectInfo button{margin-top:11px}
+.projectDelete p{margin:0;font-size:14px;line-height:1.65}
+.projectDelete strong{display:block;margin-bottom:3px;color:#873a23;font-size:15px}
+.projectError,.trashError{margin:8px 0 0;padding:8px 10px;border:1px solid #e7c5b3;border-radius:9px;background:#fff4ec;color:#873a23;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.projectNotice{margin:0;padding:15px 0;color:#5b6c67;font-size:14px}
+.trashPanel{margin:6px 0 22px;padding:15px;border:1px solid #d3d7c4;border-radius:16px;background:#fffbf1}
+.trashIntro{margin:0 0 6px;color:#596c65;font-size:13px;line-height:1.6}
+.trashIntro b{display:block;color:#184c45;font-size:15px}
+.trashItem{padding:13px 0;border-top:1px solid #e3e3d5}
+.trashItem strong{display:block;color:#253f3b;overflow-wrap:anywhere}
+.trashItem small{display:block;color:#687872}
+.trashActions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+.list .trashActions button,.trashPanel .trashActions button{width:auto;min-height:36px;padding:7px 12px;border:1px solid #c5d3ca;border-radius:9px;background:#fff;text-align:center;font-size:13px}
+.trashPanel .trashActions button.danger{color:#8c3c24}
+ .errorRetry{margin-left:8px;padding:4px 10px;border:1px solid currentColor;background:#fff8;color:inherit;font-size:13px}
+ .trashConfirm{margin-top:10px;padding:11px 12px;border:1px solid #e5c2ad;border-radius:11px;background:#fff2e8}
+.trashConfirm p{margin:0;color:#742f1d;font-size:14px;line-height:1.65}
+.list .trashConfirm .dangerConfirm,.trashPanel .trashConfirm .dangerConfirm{background:#a4482a;color:#fff;border-color:#a4482a}
+@media(max-width:600px){.recentHead{gap:7px}.list .projectOpen{padding-top:12px;padding-bottom:12px}.projectMenu,.projectEditor,.projectInfo,.projectDelete{padding:10px}.projectInfo dl{grid-template-columns:1fr;gap:1px}.projectInfo dd{margin-bottom:7px}.trashPanel{padding:13px}.trashActions button{flex:1 1 auto}}
+</style>
 <header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#143f40"/><circle cx="14" cy="12" r="3.3" fill="#ffa878"/><path d="M6 26 15 18 21 23 30 12 35 19M9 31 15 26 21 31 30 20 34 26" fill="none" stroke="#fff8e6" stroke-width="2.2" stroke-linejoin="round"/></svg><strong>研迹</strong><small>YANJI　 /　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
 <main>
@@ -148,7 +196,7 @@ progress{accent-color:var(--ink)}
 <button id="tryData"><b>读懂一张图</b><small>用模拟信号比较降噪效果，找出误差最小的一组。</small></button>
 <button id="tryDraft"><b>检查一份初稿</b><small>报告里有一处数字抄错了。试试「交稿检查」。</small></button>
 </div></details>
-<div id="shelf"><div id="recent"><h2>继续上次的研究</h2><div id="projects" class="list"></div></div>
+<div id="shelf"><div id="recent"><div class="recentHead"><h2>继续上次的研究</h2><button type="button" id="trashToggle" class="trashToggle" aria-expanded="false" aria-controls="trashPanel" hidden>回收站</button></div><div id="projects" class="list"></div><div id="trashPanel" class="trashPanel" hidden></div></div>
 <div id="ideas"><div class="row"><h2>没想法？挑一个问题试试</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
 <section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认这份计划</h1><p class="sub">下面的建议都可以修改。确认后才会创建项目，之后也能随时调整。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
 <div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>最终交付日<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>最终文稿（可提前选择）<select id="kind"></select></label></div>
@@ -237,13 +285,20 @@ progress{accent-color:var(--ink)}
 const el=id=>document.getElementById(id)
 let config,doc,offset=0,dirty=false,working=false,timer,imported,chosenTopic
 function note(msg){el('state').textContent=msg}
-function fail(msg){el('error').hidden=false;el('error').textContent=msg}
+function fail(msg){el('error').replaceChildren(document.createTextNode(msg));el('error').hidden=false}
+function failWithRefresh(msg){
+ fail(msg);const retry=node('button','errorRetry','重新读取首页');retry.id='refreshLibrary';retry.type='button'
+ retry.onclick=()=>guard(async()=>{await home('已重新读取首页。')},()=>{
+  const target=el('projects').querySelector('[data-part="more"]');if(target)target.focus();else el('raw').focus()
+ })
+ el('error').append(' ',retry)
+}
 async function api(cmd,p={}){
  const r=await fetch('/'+cmd,{method:'POST',headers:{'X-Yanji':'studio'},body:p instanceof File?p:JSON.stringify(p)})
  if(!r.ok)throw Error(await r.json())
  return cmd==='export'?r.blob():r.json()
 }
-async function guard(fn){
+async function guard(fn,fallback){
  if(working)return
  working=true;el('error').hidden=true
  const before=document.activeElement
@@ -259,6 +314,8 @@ async function guard(fn){
    el(next).focus({preventScroll:true})
   }else if(before && before.isConnected && before.getClientRects().length){
    before.focus({preventScroll:true})
+  }else if(fallback){
+   fallback()
   }
  }
 }
@@ -289,17 +346,203 @@ function topics(){
  }
  offset=(offset+3)%config.topics.length
 }
-async function home(){
+let projectUi={menu:null,panel:null,info:null,error:'',renameDraft:null,trashOpen:false,trashConfirm:null,trashError:''}
+function resetProjectUi(){projectUi={menu:null,panel:null,info:null,error:'',renameDraft:null,trashOpen:false,trashConfirm:null,trashError:''}}
+function projectMessage(e){return String(e?.message||e).replace(/^"|"$/g,'')}
+function node(tag,cls,text){const x=document.createElement(tag);if(cls)x.className=cls;if(text!==undefined)x.textContent=text;return x}
+function projectButton(text,cls,action){
+ const b=node('button',cls,text);b.type='button';if(action)b.dataset.action=action;return b
+}
+function focusProject(id,part='more'){
+ requestAnimationFrame(()=>{
+  const cards=[...el('projects').children].filter(x=>x.dataset.id)
+  const card=cards.find(x=>x.dataset.id===id)||cards[0]
+  const target=card?.querySelector('[data-part="'+part+'"]')
+  if(target&&!target.hidden){target.focus({preventScroll:true});return}
+  if(part==='more'&&card?.querySelector('[data-part="open"]')){card.querySelector('[data-part="open"]').focus({preventScroll:true});return}
+  el('raw').focus({preventScroll:true})
+ })
+}
+function focusTrash(token,action){
+ requestAnimationFrame(()=>{
+  const rows=[...el('trashPanel').querySelectorAll('[data-token]')]
+  const row=(token&&rows.find(x=>x.dataset.token===token))||rows[0]
+  const target=row?.querySelector('[data-action="'+action+'"]')
+  if(target){target.focus({preventScroll:true});return}
+  if(!el('trashToggle').hidden){el('trashToggle').focus({preventScroll:true});return}
+  const first=el('projects').querySelector('[data-part="more"]');if(first)first.focus({preventScroll:true});else el('raw').focus({preventScroll:true})
+ })
+}
+async function refreshAfterCommit(message){
+ try{await home(message)}
+ catch(e){
+  // The mutation already returned success. Never present a failed listing
+  // refresh as a failed rename/delete/restore; apply the confirmed local
+  // change and offer a read-only retry of the homepage snapshot.
+  renderProjects();renderTrash()
+  el('recent').hidden=!config.recent.length&&!config.trash.length&&!projectUi.trashError
+  el('shelf').classList.toggle('grid',!!config.recent.length||!!config.trash.length)
+  note(message+' 首页列表已按确认结果更新。')
+  failWithRefresh('操作已经成功保存并生效，但首页刷新失败：'+projectMessage(e)+'。当前列表已按确认结果更新；请重新读取首页核对，不必重复提交。')
+ }
+}
+async function renameProject(id,title){
+ let result
+ try{
+  result=await api('rename',{id,title})
+ }catch(e){projectUi.error=projectMessage(e);projectUi.renameDraft=title;renderProjects();focusProject(id,'rename-input');return}
+ const message='已重命名为「'+result.title+'」。项目编号、正文、笔记、数据、证据、版本和计划都保持不变。'
+ resetProjectUi()
+ config.recent=config.recent.map(row=>row[1]===id?[row[0],row[1],result.title]:row)
+ await refreshAfterCommit(message)
+ focusProject(id,'more')
+}
+async function trashProject(id,title){
+ let result
+ try{
+  result=await api('trash',{id})
+ }catch(e){projectUi.error=projectMessage(e);renderProjects();fail(projectUi.error);focusProject(id,'more');return}
+ const message='已将「'+title+'」移入回收站。首页不再显示；需要时可从回收站恢复。'
+ resetProjectUi()
+ config.recent=config.recent.filter(row=>row[1]!==id)
+ config.trash=[{token:result.token,id,title,deletedAt:new Date().toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})},...(config.trash||[])]
+ await refreshAfterCommit(message)
+ focusProject(id,'more')
+}
+async function restoreProject(token,title){
+ let result
+ try{
+  result=await api('restore',{token})
+ }catch(e){
+  projectUi.trashError='恢复未完成：'+projectMessage(e)
+  try{config=await api('init')}catch(_){}
+  renderTrash();fail(projectUi.trashError)
+  requestAnimationFrame(()=>el('trashPanel').querySelector('[role="alert"]')?.focus())
+  return
+ }
+ const message='已恢复「'+title+'」。原项目中的正文、记录、证据、版本和自定义计划都保留了。'
+ resetProjectUi()
+ config.trash=(config.trash||[]).filter(row=>row.token!==token)
+ config.recent=[[Date.now()/1000,result.id,title],...config.recent.filter(row=>row[1]!==result.id)]
+ await refreshAfterCommit(message)
+ focusProject(result.id,'more')
+}
+async function purgeProject(token,title){
+ let result
+ try{
+  result=await api('purge',{token})
+ }catch(e){
+  projectUi.trashError=projectMessage(e);projectUi.trashConfirm=null
+  try{config=await api('init')}catch(_){}
+  renderTrash();fail(projectUi.trashError)
+  requestAnimationFrame(()=>el('trashPanel').querySelector('[role="alert"]')?.focus())
+  return
+ }
+ const message='已永久删除回收站中的「'+title+'」。这项操作不可恢复。'
+ resetProjectUi()
+ config.trash=(config.trash||[]).filter(row=>row.token!==token)
+ await refreshAfterCommit(message)
+ focusTrash(null,'restore')
+}
+function renderProjects(){
+ const box=el('projects');box.replaceChildren()
+ if(!config.recent.length)box.append(node('p','projectNotice','这里还没有进行中的研究。可以从上方写下一个想法，或从回收站恢复之前的项目。'))
+ for(const [ts,id,title] of config.recent){
+  const card=node('article','projectCard');card.dataset.id=id
+  const top=node('div','projectTop'),open=projectButton('','projectOpen')
+  open.dataset.part='open';open.append(node('strong','',title),node('small','','上次更新　'+new Date(ts*1000).toLocaleString('zh-CN')))
+  open.onclick=()=>guard(async()=>{const latest=await api('open',{id});resetProjectUi();render(latest)})
+  const more=projectButton('···','projectMore');more.dataset.part='more'
+  const menuId='project-menu-'+config.recent.findIndex(row=>row[1]===id)
+  more.setAttribute('aria-label','管理项目：'+title);more.setAttribute('aria-haspopup','true');more.setAttribute('aria-controls',menuId)
+  const opened=projectUi.menu===id
+  more.setAttribute('aria-expanded',String(opened))
+  more.onclick=()=>{const same=projectUi.menu===id;projectUi.menu=same?null:id;projectUi.panel=null;projectUi.info=null;projectUi.error='';projectUi.trashConfirm=null;projectUi.trashError='';renderProjects();renderTrash();focusProject(id,'more')}
+  top.append(open,more);card.append(top)
+  if(opened){
+   const menu=node('div','projectMenu');menu.id=menuId
+   const rename=projectButton('重命名','');rename.onclick=()=>{projectUi.menu=null;projectUi.panel={id,type:'rename'};projectUi.info=null;projectUi.error='';projectUi.renameDraft=title;renderProjects();focusProject(id,'rename-input')}
+   const info=projectButton('查看项目信息','');info.onclick=()=>guard(async()=>{
+    try{projectUi.info=await api('info',{id});projectUi.menu=null;projectUi.panel={id,type:'info'};projectUi.error='';renderProjects();focusProject(id,'info-title')}
+    catch(e){projectUi.error=projectMessage(e);projectUi.panel=null;renderProjects();fail(projectUi.error);focusProject(id,'more')}
+   })
+    const move=projectButton('移至回收站…','danger');move.onclick=()=>{projectUi.menu=null;projectUi.panel={id,type:'delete'};projectUi.info=null;projectUi.error='';renderProjects();focusProject(id,'delete-cancel')}
+   menu.append(rename,info,move);card.append(menu)
+  }
+  const panel=projectUi.panel
+  if(panel?.id===id&&panel.type==='rename'){
+   const form=node('form','projectEditor'),label=node('label','','修改显示名称'),input=node('input','')
+   input.type='text';input.maxLength=80;input.value=projectUi.renameDraft??title;input.autocomplete='off';input.spellcheck=false;input.dataset.part='rename-input';input.setAttribute('aria-label','项目新名称：'+title);input.oninput=()=>{projectUi.renameDraft=input.value}
+   const actions=node('div','projectActions'),save=node('button','main','保存名称'),cancel=projectButton('取消')
+   save.type='submit';cancel.dataset.part='rename-cancel'
+   cancel.onclick=()=>{projectUi.panel=null;projectUi.error='';projectUi.renameDraft=null;renderProjects();focusProject(id,'more')}
+   form.append(label,input,actions,);actions.append(save,cancel)
+   form.onsubmit=e=>{e.preventDefault();guard(()=>renameProject(id,input.value))}
+   form.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();projectUi.menu=null;projectUi.panel=null;projectUi.error='';projectUi.renameDraft=null;renderProjects();focusProject(id,'more')}}
+   card.append(form)
+   if(projectUi.error)card.append(node('p','projectError',projectUi.error))
+  }else if(panel?.id===id&&panel.type==='info'&&projectUi.info){
+   const info=projectUi.info,boxInfo=node('section','projectInfo');boxInfo.setAttribute('aria-label','项目信息：'+title)
+   const h=node('h4','',title);h.dataset.part='info-title';h.tabIndex=-1;boxInfo.append(h)
+   const dl=node('dl','')
+   for(const [term,value] of [['创建时间',info.created],['最后修改',info.updated],['研究阶段',info.stageLabel],['最终文稿',info.kind],['完成进度',info.completed+' / '+info.total+' 步'],['截止日期',info.end||'尚未设置']]){dl.append(node('dt','',term),node('dd','',value))}
+    const close=projectButton('收起信息','');close.onclick=()=>{projectUi.menu=null;projectUi.panel=null;projectUi.info=null;renderProjects();focusProject(id,'more')}
+   boxInfo.append(dl,close);card.append(boxInfo)
+  }else if(panel?.id===id&&panel.type==='delete'){
+   const warn=node('div','projectDelete'),p=node('p','')
+   p.append(node('strong','','将「'+title+'」移入回收站？'),document.createTextNode('这个项目会从首页收起，正文、研究笔记、实验数据、证据关联、历史版本、导师记录和自定义计划会一起保存在本机回收站，之后可以恢复。你在电脑其他位置保存的原始文件不会被删除。'))
+   const actions=node('div','projectActions'),confirm=projectButton('移至回收站','dangerConfirm','delete-confirm'),cancel=projectButton('取消','','delete-cancel')
+    confirm.onclick=()=>guard(()=>trashProject(id,title));cancel.onclick=()=>{projectUi.menu=null;projectUi.panel=null;projectUi.error='';renderProjects();focusProject(id,'more')}
+   actions.append(confirm,cancel);warn.append(p,actions);card.append(warn)
+   if(projectUi.error)card.append(node('p','projectError',projectUi.error))
+  }
+  box.append(card)
+ }
+}
+function renderTrash(){
+ const list=config.trash||[],toggle=el('trashToggle'),panel=el('trashPanel')
+ toggle.hidden=!config.recent.length&&!list.length&&!projectUi.trashError
+ toggle.textContent='回收站'+(list.length?' · '+list.length:'（空）')
+ toggle.setAttribute('aria-expanded',String(projectUi.trashOpen));toggle.setAttribute('aria-controls','trashPanel')
+ if(!projectUi.trashOpen){panel.hidden=true;panel.replaceChildren();return}
+ panel.hidden=false;panel.replaceChildren()
+ const intro=node('p','trashIntro');intro.append(node('b','','回收站'),document.createTextNode('项目会一直保留在这里，直到你亲手恢复或永久删除；不会自动清空。'))
+ panel.append(intro)
+ if(projectUi.trashError){const err=node('p','trashError',projectUi.trashError);err.setAttribute('role','alert');err.tabIndex=-1;panel.append(err)}
+ if(!list.length){panel.append(node('p','projectNotice','这里没有已删除的项目。'));return}
+ for(const row of list){
+  const item=node('article','trashItem');item.dataset.token=row.token
+  item.append(node('strong','',row.title),node('small','','删除于 '+row.deletedAt))
+  const actions=node('div','trashActions'),restore=projectButton('恢复项目','','restore'),remove=projectButton('永久删除…','danger','delete')
+  restore.onclick=()=>guard(()=>restoreProject(row.token,row.title));remove.onclick=()=>{projectUi.trashConfirm={token:row.token,title:row.title};projectUi.trashError='';renderTrash();focusTrash(row.token,'confirm-purge')}
+  actions.append(restore,remove);item.append(actions)
+  if(projectUi.trashConfirm?.token===row.token){
+   const confirm=node('div','trashConfirm'),p=node('p','')
+   p.append(node('strong','','永久删除《'+row.title+'》？此项不可恢复。'),document.createTextNode('项目里的正文、研究笔记、实验数据、证据、历史版本、导师记录和自定义计划都会从这台电脑移除。不会影响你在项目外另行保存的原始文件。'))
+   const buttons=node('div','trashActions'),yes=projectButton('确认永久删除','dangerConfirm','confirm-purge'),no=projectButton('取消','','cancel-purge')
+   yes.onclick=()=>guard(()=>purgeProject(row.token,row.title));no.onclick=()=>{projectUi.trashConfirm=null;renderTrash();focusTrash(row.token,'delete')}
+   buttons.append(yes,no);confirm.append(p,buttons);item.append(confirm)
+  }
+  panel.append(item)
+ }
+}
+el('trashToggle').onclick=()=>{
+ projectUi.trashOpen=!projectUi.trashOpen;projectUi.trashConfirm=null;projectUi.trashError=''
+ if(projectUi.trashOpen){projectUi.menu=null;projectUi.panel=null;projectUi.info=null;projectUi.error='';projectUi.renameDraft=null;renderProjects()}
+ renderTrash();requestAnimationFrame(()=>el('trashToggle').focus())
+}
+async function home(message=''){
  if(dirty)await save()
- config=await api('init');if(Object.keys(selection).length)config.topics=await api('recommend',{profile:selection});doc=null;if(typeof guideLeaveProject==='function')guideLeaveProject();note('');page('home')
+ config=await api('init');if(Object.keys(selection).length)config.topics=await api('recommend',{profile:selection});doc=null;if(typeof guideLeaveProject==='function')guideLeaveProject();page('home')
+ resetProjectUi()
  for(const id of ['projects','examples','stage','phase','kind','format'])el(id).replaceChildren()
  for(const [k,v] of Object.entries(config.stages))for(const id of ['stage','phase'])el(id).add(new Option(v,k))
  for(const k of config.kinds)for(const id of ['kind','format'])el(id).add(new Option(k,k))
- for(const [ts,id,title] of config.recent)item('projects',title,'上次更新　'+new Date(ts*1000).toLocaleString('zh-CN'),async()=>render(await api('open',{id})))
- el('recent').hidden=!config.recent.length
- el('shelf').classList.toggle('grid',!!config.recent.length)
+ renderProjects();renderTrash()
+ el('recent').hidden=!config.recent.length&&!config.trash.length&&!projectUi.trashError
+ el('shelf').classList.toggle('grid',!!config.recent.length||!!config.trash.length)
  for(const [k,v] of [['课程论文','两周后交一篇电子信息课程论文，不少于3000字，还没选题。'],['已有数据','已有实验数据，先分析按时间排序的 CSV'],['已有初稿','我有课程报告初稿，帮我修改'],['整理文献','我想读文献，对比不同研究的方法与结论。'],['准备答辩','下周五答辩，帮我梳理讲稿。']])item('examples',k,'',()=>fill(v))
- topics()
+ topics();note(message||'')
 }
 async function startTrial(route){
  const [title,stage,raw,tip]={
@@ -572,6 +815,12 @@ document.onkeydown=e=>{
   if(!el('confirm').hidden){e.preventDefault();el('change').click();return}
   if(doc&&!el('consent').hidden){el('dismiss').click();el('prepare').focus();return}
   if(doc&&!el('importer').hidden){el('cancel').click();el('load').focus();return}
+  if(!doc&&!el('home').hidden){
+   if(projectUi.trashConfirm){e.preventDefault();const token=projectUi.trashConfirm.token;projectUi.trashConfirm=null;renderTrash();focusTrash(token,'delete');return}
+   if(projectUi.trashOpen){e.preventDefault();projectUi.trashOpen=false;projectUi.trashError='';renderTrash();el('trashToggle').focus();return}
+   if(projectUi.panel){e.preventDefault();const id=projectUi.panel.id;projectUi.menu=null;projectUi.panel=null;projectUi.info=null;projectUi.error='';projectUi.renameDraft=null;renderProjects();focusProject(id,'more');return}
+   if(projectUi.menu){e.preventDefault();const id=projectUi.menu;projectUi.menu=null;renderProjects();focusProject(id,'more');return}
+  }
  }
  if(e.ctrlKey&&e.key==='Enter'&&!el('home').hidden){e.preventDefault();el('start').click()}
  if(e.ctrlKey&&e.key.toLowerCase()==='s'&&doc){e.preventDefault();el('save').click()}

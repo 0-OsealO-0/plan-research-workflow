@@ -169,6 +169,21 @@ def update_turn(data,p):
 
 
 def execute(project,cmd,p):
+    if cmd=="experiment":
+        # Look up the project, read its route and create the run under one root
+        # lock.  The request was addressed by a path captured before this call;
+        # another Studio window may already have moved that path to Trash.
+        # Never let a stale request recreate the old directory tree.
+        root=project.parent.resolve()
+        with lab.project_lock(root):
+            active={candidate.parent.name:candidate.parent for candidate in root.glob("*/project.json")
+                    if candidate.is_file() and candidate.parent.is_dir() and not lab._is_link(candidate.parent)
+                    and candidate.parent.resolve().parent==root}
+            target=active.get(project.name)
+            if target is None:
+                raise ValueError("项目已不在书房中，或已经移入回收站。未作修改。")
+            data=journey.route(target)
+            return experiment(target,p)
     data=journey.route(project)
     if cmd=="versions":
         history=versions(project,data)
@@ -187,8 +202,6 @@ def execute(project,cmd,p):
             path.write_text(p["csv"],encoding="utf8",newline="")
             _,names,rows=series.load(path)
             return dict(names=names,count=len(rows))
-    if cmd=="experiment":
-        return experiment(project,p)
     if cmd=="probe":
         return dsh_local.probe()
     if cmd=="guide":

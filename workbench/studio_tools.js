@@ -734,8 +734,8 @@ async function guideSave(step){
    guideConfirm=false;guideEditing=null;delete guideDrafts[sid];guideError='';guideConflict=false
    guideBusy=false;render(result);note('已保存到本机');focusGuide()
   }catch(e){
-   guideBusy=false;guideConflict=/另一窗口已更新|保存冲突/.test(e.message)
-   guideError=guideConflict?'未保存：另一个窗口先写入了进度。你的文字仍在这里，没有被覆盖。可以载入最新进度，再保存这段文字。':'未保存：'+e.message.replace(/^"|"$/g,'')+' 你的输入仍在这里，可复制留底后重试。'
+   guideBusy=false;const message=String(e.message||e).replace(/^"|"$/g,''),missing=/已不在书房|移入回收站/.test(message);guideConflict=!missing&&/另一窗口已更新|保存冲突/.test(message)
+   guideError=missing?'未保存：这个项目已被移入回收站，或已不在书房中。你的文字仍在这里，没有被覆盖。请先复制留底，再返回首页从回收站恢复项目后重新进入。':guideConflict?'未保存：另一个窗口先写入了进度。你的文字仍在这里，没有被覆盖。可以载入最新进度，再保存这段文字。':'未保存：'+message+' 你的输入仍在这里，可复制留底后重试。'
    fail(guideError);if(guide&&guideStep()?.id===sid){updateGuideDraftUi(guideStep());if(guideConflict)requestAnimationFrame(()=>el('guideRetry').focus())}
   }
 }

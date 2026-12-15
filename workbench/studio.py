@@ -206,8 +206,34 @@ def locked_action(root, cmd, payload):
                 recent.append([modified,key,meta["title"]])
             except (ValueError,KeyError,OSError,TypeError):
                 continue
-        return dict(recent=sorted(recent,reverse=True),stages={k:v[0] for k,v in j.STAGES.items()},
+        return dict(recent=sorted(recent,reverse=True),trash=lab.list_trash(root),stages={k:v[0] for k,v in j.STAGES.items()},
                     kinds=list(j.KINDS),topics=[t._asdict() for t in inspiration.TOPICS])
+    if cmd=="rename":
+        pid=payload.get("id")
+        if not isinstance(pid,str): raise ValueError("项目无效，请刷新后重试。")
+        return lab.rename(root,pid,payload.get("title"))
+    if cmd=="trash":
+        pid=payload.get("id")
+        if not isinstance(pid,str): raise ValueError("项目无效，请刷新后重试。")
+        return dict(token=lab.trash(root,pid))
+    if cmd=="restore":
+        return lab.restore(root,payload.get("token"))
+    if cmd=="purge":
+        return lab.purge(root,payload.get("token"))
+    if cmd=="info":
+        pid=payload.get("id")
+        project=projects(root).get(pid) if isinstance(pid,str) else None
+        if project is None:
+            raise ValueError("这个项目已不在书房中，可能在回收站。请返回首页刷新。")
+        meta=lab.read(project/"project.json")
+        data=j.route(project)
+        done=planner.plan(data,today)[2]
+        modified=max(x.stat().st_mtime for x in [project/"project.json",project/"journey.json"] if x.exists())
+        return dict(id=pid,title=meta["title"],
+                    created=datetime.fromtimestamp(project.stat().st_ctime).strftime("%Y-%m-%d %H:%M"),
+                    updated=datetime.fromtimestamp(modified).strftime("%Y-%m-%d %H:%M"),
+                    stage=data["stage"],stageLabel=j.STAGES[data["stage"]][0],kind=data["kind"],end=data["schedule"]["end"],
+                    completed=sum(bool(x) for x in done),total=len(done))
     if cmd in ("suggest","create"):
         raw=payload["raw"].strip()
         if not 0<len(raw)<=2000:
@@ -241,7 +267,10 @@ def locked_action(root, cmd, payload):
         lab.write(project/"journey.json",data)
         committed,rev=read_snapshot(project/"journey.json")
         return view(project,committed,rev)
-    project=projects(root)[payload["id"]]
+    pid=payload.get("id")
+    project=projects(root).get(pid) if isinstance(pid,str) else None
+    if project is None:
+        raise ValueError("项目已不在书房中，可能已被移入回收站。这次操作没有保存；当前输入仍保留着，请复制留底后返回首页恢复或重新打开项目。")
     path=project/"journey.json"
     version=revision(path)
     data=j.route(project)
