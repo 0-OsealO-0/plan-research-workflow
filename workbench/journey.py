@@ -47,6 +47,73 @@ TOPICS = [
 FIELDS = {"major":"专业", "grade":"年级", "hours":"每周可用小时", "interest":"兴趣",
           "direction":"探索方向", "school":"学校"}
 SCHEMA = "xianjian-yanji/1"
+_NO_IDEA = (r"没(?:有|啥|什么)?(?:任何|一点(?:点)?)?(?:科研|研究|写作)?(?:想法|思路|头绪)"
+            r"|(?:任何|一点(?:点)?)?(?:科研|研究|写作)?(?:想法|思路|头绪)(?:(?:都|也|全){1,2})?没[有]?")
+_MATERIAL_NOUN = r"(?:(?:实验|问卷|调查|分析|测试|统计)结果|数据|初稿|草稿|文献|问卷|笔记|结果|代码|(?i:csv))"
+_MATERIAL_FILL = r"[^，。；,！？?\n的]{0,14}?"
+# Only affirmative possession or completed work counts as existing material.
+# A bare mention (including a future goal or a question) must not trigger the
+# data/draft tracks or make a tight-deadline warning contradict the student.
+_HAS_MATERIAL = re.compile(r"(?:已经|已)?有(?:了)?" + _MATERIAL_FILL + "(" + _MATERIAL_NOUN + r")")
+_DONE_PREFIX = r"(?:已经|已)?(?:写完|写好|写成|完成|写了一(?:版|篇|份|个)|写了|采集完|收集完|整理完|采集到|收集到|采集了|收集了|记录了|导出|记录|采集|收集|取得|拿到)"
+_DONE_MATERIAL = re.compile(
+    _DONE_PREFIX
+    + r"[^，。；,！？?\n的]{0,10}?(" + _MATERIAL_NOUN + r")")
+_MATERIAL_DONE = re.compile(
+    r"(初稿|草稿)[^，。；,！？?\n]{0,6}?(?:已经(?:写完|写好|完成)|已(?:写完|写好|完成)|写完了|写好了|完成了|已经有了?|已有)")
+_NEGATIVE_OR_FUTURE = re.compile(
+    r"(?:没|未|无|不|别|等|待|要是|如果|若|希望|想要?|需要|必须|得|要|打算|计划|准备|争取|尽量|将会?|能|可能|才|先)")
+_NOT_OWNED_PAYLOAD = re.compile(r"(?:没有|没|未|无|给|提供|借|找|需要|要求|希望|想要?|要有|要等|要靠|要写|要改|等|靠)")
+
+
+def _clause_before(text, position):
+    return re.split(r"[，。；,！？?\n]", text[:position])[-1][-10:]
+
+
+def existing_material(text):
+    """Return an explicit possession/completion phrase, never a future plan.
+
+    This is deliberately conservative. Ambiguous wording is left for the
+    student to clarify instead of being presented as an existing result.
+    """
+    found=[]
+    for pattern in (_HAS_MATERIAL, _DONE_MATERIAL, _MATERIAL_DONE):
+        for match in pattern.finditer(text):
+            phrase=match.group(1)
+            before=_clause_before(text,match.start())
+            if _NEGATIVE_OR_FUTURE.search(before):
+                continue
+            if pattern is _HAS_MATERIAL:
+                if before.endswith(("只","所")):
+                    continue
+                payload=text[match.start():match.end()]
+                payload=re.sub(r"^(?:已经|已)?有(?:了)?","",payload)
+                tail=text[match.end():match.end()+8]
+                if ("的" in payload or _NOT_OWNED_PAYLOAD.search(payload)
+                        or payload[:1] in "关效意趣用益害名利望助"):
+                    continue
+                if re.match(r"^了?(?:再|就|才|之后|以后|后)",tail):
+                    continue
+                if re.match(r"^(?:吗|呢|嘛|[?？])",tail) or re.match(
+                        r"^了?(?:的?要求|的?截止|的?模板|的?格式|人|同学|请)",tail):
+                    continue
+                phrase=payload
+            elif pattern is _DONE_MATERIAL:
+                # “写完初稿” can describe a requirement. Require a perfective
+                # marker (already / 了 / just now) before treating it as done.
+                raw=match.group(0)[:match.end()-match.start()-len(phrase)]
+                tail=text[match.end():match.end()+2]
+                if not ("已经" in raw or raw.startswith("已") or "了" in raw
+                        or tail.startswith("了") or before.endswith(("刚","刚刚","刚才"))):
+                    continue
+                if re.match(r"^了?(?:吗|呢|嘛|[?？])",tail):
+                    continue
+                phrase=re.sub(r"^"+_DONE_PREFIX,"",raw)+phrase
+            elif re.match(r"^(?:吗|呢|嘛|[?？])",text[match.end():match.end()+4]):
+                continue
+            found.append((match.start(),phrase))
+    ordered=[phrase for _,phrase in sorted(found,key=lambda item:item[0])]
+    return "、".join(dict.fromkeys(ordered))
 
 
 def intake(text):
@@ -58,7 +125,7 @@ def intake(text):
         major=first(r"(?:我是|我学的是|专业是|^|[，, ])([\u4e00-\u9fff]{2,12}?)(?=专业|大[一二三四])"),
         due=first(r"((?:20\d\d-\d{2}-\d{2}|(?:20\d\d年)?(?:\d{1,2}|[一二三四五六七八九十]{1,2})月(?:\d{1,2}|[一二三四五六七八九十]{1,3})[日号]?|(?:下下|下|这|本)(?:周|星期)[一二三四五六日天]?|(?:周|星期)[一二三四五六日天]|过[一二两三四五六七八九十\d]+周|[今明][天早晚]|后天|[一二两三四五六七八九十\d]+(?:个星期|周|天)(?:后|内|时间))(?:上午|下午|晚上)?(?:\d{1,2}点)?前?)"),
         length=first(r"([约近]?[零一二两三四五六七八九十百千万\d,，]{1,12}字(?:左右|以上|以内)?)").lstrip("，,"),
-        material=first(r"(?:已经有|手上有|手头有|已有|有了|我有)([^，。；,\n]{0,15}?(?:数据|初稿|草稿|文献|问卷|笔记|结果|代码))"),
+        material=existing_material(text),
     )
 
 
@@ -67,7 +134,12 @@ def suggest(text):
     text = re.sub(r"(?:投稿|答辩|实验|综述|论文|[Pp][Pp][Tt])\s*先(?:停|放|不)[^，。；,！?？]*", "", text)
     text = re.sub(r"(?:暂时不|不要|不想|不需要|不用|不打算)[^，。；,！?？]{0,14}", "", text)
     for part in reversed(re.split(r"[，。；,！?？]|但是|现在|先帮我", text)):
-        if re.search("想方向|方向还没定|课题方向列|没想好做什么|没想好选什么", part):
+        no_idea = re.search("想方向|方向还没定|课题方向列|没想好做什么|没想好选什么|无方向|"+_NO_IDEA, part)
+        # “课程论文还没选题”在既有新手示例和 CASES 中仍是写作起点；
+        # 毕业论文/毕设没有选题，或没有明确文稿类型且还没想法，才先探索。
+        no_topic = re.search("没(?:有)?选题|未选题|尚未选题|还没(?:有)?选题|没定(?:题|题目)|题目还没选|没选好题", part)
+        thesis = re.search("毕业论文|学位论文|毕设", text)
+        if no_idea or (no_topic and (thesis or not re.search("课程论文|课程报告|实验报告|开题报告|文献综述|学术论文|论文|报告", text))):
             return "explore"
         if re.search("猜想|提炼.*假设|我想研究|我想探究", part):
             return "idea"
@@ -85,7 +157,7 @@ def suggest(text):
         return "write"
     if re.search("已有成果|有(?:了)?(?:一些|一点)?成果|项目完成|项目做完|已完成项目", text):
         return "outcome"
-    if re.search("没有方向|没方向|没[有啥]?(?:任何|一点)?想法|没[有啥]?思路|不知道|没接触|零基础|无方向", text):
+    if re.search("没有方向|没方向|不知道|没接触|零基础|无方向|"+_NO_IDEA, text):
         return "explore"
     if re.search("文献|阅读", text):
         return "read"

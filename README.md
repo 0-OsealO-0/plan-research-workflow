@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-Beta_0.1.1-f28b5b?style=flat-square&amp;labelColor=153d35" alt="Version: Beta 0.1.1">
+  <img src="https://img.shields.io/badge/version-Beta_0.1.2_candidate-f28b5b?style=flat-square&amp;labelColor=153d35" alt="Version: Beta 0.1.2 student-trial candidate">
   <img src="https://img.shields.io/badge/platform-Windows%20x64-4b7f73?style=flat-square&amp;labelColor=153d35" alt="Platform: Windows x64">
   <img src="https://img.shields.io/badge/data-local--first-2f7d6d?style=flat-square&amp;labelColor=153d35" alt="Data: local-first">
   <img src="https://img.shields.io/badge/AI-optional-d9a441?style=flat-square&amp;labelColor=153d35" alt="AI: optional">
@@ -43,7 +43,7 @@
 
 ### 02 · 把截止日期倒着排
 
-根据最终交付日与当前阶段，为选题、构思、阅读、实验、初稿与预演给出建议日期。你可以修改行动、期限和起点；普通保存或重开不会移动计划，已完成项也保留在原处。
+根据最终交付日、当前阶段与六种最终文稿，为选题、构思、阅读、实验、初稿与预演给出建议日期。已有实验数据或初稿时，会跳过已经不缺的步骤；时间很紧时，提醒会区分当前阶段与已有材料，并给出缩小范围、调整截止日或确认最低要求等行动。日期来自本地经验规则，不是对你效率的科学预测。你可以修改行动、期限和起点；普通保存或重开不会移动计划，已完成项也保留在原处。
 
 <p align="center">
   <img src="docs/studio/schedule.png" alt="研迹 Studio 的计划预览：可编辑任务名称、截止日、起点和最终文稿，并展示倒排的阶段日期。" width="76%">
@@ -72,9 +72,10 @@
 > [!NOTE]
 > **本地优先，体现在默认值里。** 无需注册即可开始；项目和备份保存在本机。研迹不会因为你打开页面就自动上传正文或调用模型。发送预览绑定当前内容，确认一次只发一次。明文项目、剪贴板历史与可选 API 密钥的边界，详见[工作台说明](workbench/README.md)。
 
-### Beta 0.1.1 的真实边界
+### Beta 0.1.2 学生内测交付候选版的真实边界
 
-- 当前是面向 **Windows x64** 的邀请试用版。合成项目与离线回归通过，不等于已经完成真实学生验证或兼容所有外部模型。
+- 当前是面向 **Windows x64** 的学生内测交付候选版，尚需独立复核与最终验收；不代表已经公开发布。合成项目与离线回归通过，不等于已经完成真实学生验证或兼容所有外部模型。
+- 排期按文稿类型、阶段、已有材料和期限给出经验性建议，不预测个人效率、科研工作量或成功率；提醒不替代老师对范围、格式与延期的确认。
 - 数值与文风检查来自有限规则，可能漏报或误报；它不判断论点是否成立、引用是否支持原句或统计是否显著。
 - Word 导出以正文为主，不继承原稿的全部图片、公式、批注和版式；请保留原件，并把 AI 建议当作待核实的参考。
 
@@ -89,7 +90,7 @@
   打开一份故意抄错数字的模拟报告，看看你能不能自己找出问题、改对、再验证。
 </p>
 
-1. **取得 Beta 0.1.1 安装包。** 当前通过邀请试用；请向邀请你的维护者或同学核对文件。源码公开，当前 Beta 安装包尚未上传到 GitHub Releases。
+1. **取得 Beta 0.1.2 候选版安装包。** 当前为本地构建、邀请试用候选；请向邀请你的维护者或同学核对文件。源码公开，当前候选安装包尚未上传到 GitHub Releases。
 2. **完整解压，双击 `YanjiStudio.exe`。** 浏览器会打开只监听本机的页面，无需安装 Python、DSH 或注册账号。
 3. **展开「第一次来？用示例试五分钟」。** 选「检查一份初稿」找出抄错的数字，改完再检查；也可以试试「从好奇心开始」或「读懂一张图」。
 

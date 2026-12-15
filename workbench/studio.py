@@ -37,17 +37,23 @@ def projects(root):
             if p.is_file() and p.parent.resolve().parent == root.resolve()}
 
 
-def roadmap(marks,message):
-    return dict(marks=[[label,day.isoformat()] for label,day in marks],message=message)
+def roadmap(marks,message,data=None,today=None):
+    result=dict(marks=[[label,day.isoformat()] for label,day in marks],message=message)
+    if data is not None and today is not None:
+        result.update(policy=planner.policy_explain(data,today),
+                      warnings=planner.warnings(data,today),
+                      assumptions=list(planner.ASSUMPTIONS))
+    return result
 
 
 def view(project, data):
-    steps, dates, done = planner.plan(data,date.today())
+    today=date.today()
+    steps, dates, done = planner.plan(data,today)
     kind = data["kind"]
     return dict(id=project.name, title=lab.read(project/"project.json")["title"],
                 rev=revision(project/"journey.json"), stage=data["stage"], kind=kind,
                 request=data.get("request",""), end=data["schedule"]["end"],
-                roadmap=roadmap(*planner.milestones(data,date.today())),today=date.today().isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
+                roadmap=roadmap(*planner.milestones(data,today),data=data,today=today),today=today.isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
                 records=data.get("evidence",{}).get(kind,""))
 
@@ -141,7 +147,10 @@ def action(root, cmd, payload):
     today=date.today()
     if cmd=="roadmap":
         end=date.fromisoformat(payload["end"]) if payload.get("end") else None
-        return roadmap(*planner.timeline(payload["stage"],today,end,today))
+        raw=payload.get("raw","") if isinstance(payload.get("raw",""),str) else ""
+        brief=j.intake(raw)
+        return planner.preview(payload["stage"],payload.get("kind") or "课程报告",end,
+                               today,today,request=raw,material=brief.get("material",""))
     if cmd=="profile":
         return dict(fields=j.FIELDS,values=j.profile(payload))
     if cmd=="recommend":
@@ -160,10 +169,10 @@ def action(root, cmd, payload):
                     kinds=list(j.KINDS),topics=[t._asdict() for t in inspiration.TOPICS])
     if cmd in ("suggest","create"):
         raw=payload["raw"].strip()
-        has_series=any(word in raw.lower() for word in ("csv","已有实验数据","已有数据","实验数据出来","已采集"))
         if not 0<len(raw)<=2000:
             raise ValueError("请用 1 到 2000 字描述任务")
         brief=j.intake(raw)
+        has_series=planner.has_data({"request":raw,"brief":brief})
         if cmd=="suggest":
             return dict(hasSeries=has_series,stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
     if cmd in ("create","save"):
@@ -187,14 +196,6 @@ def action(root, cmd, payload):
                 pages[stage]=inspiration.seed(t)
         data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile=profile,materials=[],pages=pages,
                   schedule=dict(start=today.isoformat(),end=end,progress={}))
-        if stage=="experiment" and has_series:
-            for index,step in enumerate([
-                ("核对已有数据","选择 CSV，确认每行的含义、观测列和单位"),
-                ("选择比较方法","确认数据顺序有意义，再设置移动平均窗口和可选参考列"),
-                ("比较实验结果","切换比较基准，记录指标差值和有效样本数"),
-                ("把证据带入报告","将指标加入实验记录，写下结论并关联原句"),
-            ]):
-                planner.customize(data,today,index,list(step))
         lab.write(project/"journey.json",data)
         return view(project,data)
     project=projects(root)[payload["id"]]

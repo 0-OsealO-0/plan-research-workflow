@@ -89,10 +89,33 @@ progress{accent-color:var(--ink)}
 .trialRoutes small{display:block;margin-top:6px}
 @media(max-width:780px){#trial{margin:12px 6px;padding:12px}.trialRoutes{grid-template-columns:1fr}}
 .roadmap{margin:16px 0;padding:14px;background:#f3f6f3;border-radius:12px;font-size:14px}
-.roadmap div{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #dce5df}
+.roadmap>.mark{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:5px 0;border-bottom:1px solid #dce5df}
 .roadmap time{font-variant-numeric:tabular-nums}
-.roadmap small{display:block;margin-top:9px;color:#526963}
-.roadmap div:last-of-type{color:var(--rust);font-weight:bold}
+.roadmap>small{display:block;margin-top:9px;color:#526963;line-height:1.6}
+.roadmap>.mark.final{color:var(--rust);font-weight:bold}
+.planWarnings{display:block;margin-top:12px}
+.planSectionTitle{display:block;color:#143f40;font-size:14px;margin:0 0 7px}
+.planWarning{display:block;margin:0 0 8px;padding:10px 12px;border-left:4px solid #b26a2c;border-radius:8px;background:#fff7e8}
+.planWarning.urgent,.planWarning.expired{border-left-color:#b0442a;background:#fff1e8}
+.planWarning.caution{border-left-color:#4c8173;background:#eef5ef}
+.planWarning strong{display:block;color:#3e2d1d;margin-bottom:3px}
+.planWarning p{display:block;margin:0;line-height:1.65;color:#4d4439}
+.planWarning ul{display:block;margin:6px 0 0;padding-left:20px;line-height:1.65;color:#3e4c46}
+.planWarning li{display:list-item;margin:2px 0}
+.planPolicy{display:block;margin-top:11px;padding-top:10px;border-top:1px solid #dce5df;line-height:1.7;color:#314a44}
+.planPolicy b{display:block;font-size:13px;color:#143f40}
+.planPolicy p{display:block;margin:4px 0 0}
+.planSteps{display:block;margin-top:11px;padding-top:10px;border-top:1px solid #dce5df}
+.planTask{display:grid;grid-template-columns:26px 1fr;column-gap:8px;align-items:start;margin:9px 0 0}
+.planTask .planNum{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#dfe9e2;color:#1d514e;font-size:12px;font-weight:bold}
+.planTask .planBody{display:block;min-width:0}
+.planTask strong{display:block;color:#203f3b}
+.planTask small{display:block;margin-top:2px;color:#526963;line-height:1.55}
+.planTask time{display:block;margin-top:3px;color:#7a4d33;font-size:13px;font-weight:bold}
+.planAssumptions{display:block;margin-top:10px;color:#526963}
+.planAssumptions summary{cursor:pointer;color:#315e59;font-weight:bold}
+.planAssumptions ul{display:block;margin:6px 0 0;padding-left:20px;line-height:1.65}
+.planAssumptions li{display:list-item;margin:3px 0}
 </style>
 <header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#143f40"/><circle cx="14" cy="12" r="3.3" fill="#ffa878"/><path d="M6 26 15 18 21 23 30 12 35 19M9 31 15 26 21 31 30 20 34 26" fill="none" stroke="#fff8e6" stroke-width="2.2" stroke-linejoin="round"/></svg><strong>研迹</strong><small>YANJI　 /　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
@@ -115,7 +138,7 @@ progress{accent-color:var(--ink)}
 </div></details>
 <div id="shelf"><div id="recent"><h2>继续上次的研究</h2><div id="projects" class="list"></div></div>
 <div id="ideas"><div class="row"><h2>没想法？挑一个问题试试</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
-<section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认第一步</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
+<section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认这份计划</h1><p class="sub">下面的建议都可以修改。确认后才会创建项目，之后也能随时调整。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
 <div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>最终交付日<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>最终文稿（可提前选择）<select id="kind"></select></label></div>
 <p id="firstPreview"></p><div class="roadmap" id="previewDates" aria-live="polite"></div><p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
 <section id="workspace" hidden><div class="row"><h1 id="worktitle"></h1><span class="spacer"></span><button id="bridge">导出给先见</button><button id="save" class="main">保存进度</button></div>
@@ -298,25 +321,77 @@ function firstMove(stage,raw){
  if(stage==='explore')return ['先记下一个你能观察到的现象，再想想要改变哪个条件。','记下观察','text']
  return ['先写下手头已有的材料，以及你最想弄清的一件事。','开始记录','text']
 }
-function showRoadmap(box,plan,kind){
+function showRoadmap(box,plan,kind,withSteps=false){
  box.replaceChildren()
  const title=document.createElement('b')
  title.textContent=kind+' · 交付计划'
  box.append(title)
- for(const [label,day] of plan.marks){
+ const marks=plan.marks||[]
+ marks.forEach(([label,day],i)=>{
   const row=document.createElement('div'),stamp=document.createElement('time')
+  row.className='mark'+(i===marks.length-1?' final':'')
   stamp.textContent=day;row.append(label,stamp);box.append(row)
- }
+ })
  const msg=document.createElement('small')
+ msg.className='planMessage'
  msg.textContent=plan.message;box.append(msg)
+ const warnings=plan.warnings||[]
+ if(warnings.length){
+  const wrap=document.createElement('div');wrap.className='planWarnings';wrap.setAttribute('aria-label','期限提醒')
+  const heading=document.createElement('b');heading.className='planSectionTitle';heading.textContent='期限提醒';wrap.append(heading)
+  for(const w of warnings){
+   const card=document.createElement('section');card.className='planWarning '+w.level;card.setAttribute('role','group')
+   const heading=document.createElement('strong');heading.textContent=w.title
+   const text=document.createElement('p');text.textContent=w.text
+   card.append(heading,text)
+   const actions=(w.actions||[]).filter(Boolean)
+   if(actions.length){
+    const list=document.createElement('ul')
+    for(const action of actions){const item=document.createElement('li');item.textContent=action;list.append(item)}
+    card.append(list)
+   }
+   wrap.append(card)
+  }
+  box.append(wrap)
+ }
+ if(plan.policy){
+  const policy=document.createElement('div');policy.className='planPolicy'
+  const heading=document.createElement('b');heading.textContent='时间是怎么分配的'
+  const text=document.createElement('p');text.textContent=plan.policy
+  policy.append(heading,text);box.append(policy)
+ }
+ if(withSteps&&Array.isArray(plan.steps)&&plan.steps.length){
+  const section=document.createElement('div');section.className='planSteps'
+  const heading=document.createElement('b');heading.className='planSectionTitle';heading.textContent='当前阶段的四步'
+  section.append(heading)
+  plan.steps.forEach(([name,description],i)=>{
+   const row=document.createElement('div');row.className='planTask'
+   const number=document.createElement('span');number.className='planNum';number.textContent=String(i+1)
+   const body=document.createElement('span');body.className='planBody'
+   const label=document.createElement('strong');label.textContent=name
+   const detail=document.createElement('small');detail.textContent=description
+   const stamp=document.createElement('time');const day=(plan.dates||[])[i]
+   stamp.textContent=day?(i===0&&day===plan.today&&plan.dates.some(d=>d&&d>plan.today)?'现在开始':'建议完成 '+day):(marks.length?'日期待定':'待定交付日后排期')
+   body.append(label,detail,stamp);row.append(number,body);section.append(row)
+  })
+  box.append(section)
+ }
+ const assumptions=plan.assumptions||[]
+ if(assumptions.length){
+  const details=document.createElement('details');details.className='planAssumptions'
+  const summary=document.createElement('summary');summary.textContent='这些日期怎么估的？'
+  const list=document.createElement('ul')
+  for(const assumption of assumptions){const item=document.createElement('li');item.textContent=assumption;list.append(item)}
+  details.append(summary,list);box.append(details)
+ }
 }
 let previewSeq=0
 async function previewDates(){
  const seq=++previewSeq,box=el('previewDates')
  box.textContent='正在计算日期…'
  try{
-  const result=await api('roadmap',{stage:el('stage').value,end:el('due').value})
-  if(seq===previewSeq)showRoadmap(box,result,el('kind').value)
+   const result=await api('roadmap',{stage:el('stage').value,kind:el('kind').value,end:el('due').value,raw:el('require').value})
+   if(seq===previewSeq)showRoadmap(box,result,el('kind').value,true)
  }catch(e){if(seq===previewSeq)box.textContent='日期计算失败，请检查交付日。'}
 }
 el('due').oninput=el('kind').onchange=previewDates
@@ -382,7 +457,7 @@ function renderSteps(d){
  el('steps').replaceChildren()
  d.steps.forEach(([a,b],i)=>{
   const row=document.createElement('label'),check=document.createElement('input'),span=document.createElement('span'),small=document.createElement('small')
-  check.type='checkbox';check.checked=d.done[i];span.textContent=a;small.textContent=(d.dates[i]?(d.dates[i]<d.today&&!d.done[i]?'计划已过 · ':'建议完成 ')+d.dates[i]+'　':'')+b
+  check.type='checkbox';check.checked=d.done[i];span.textContent=a;small.textContent=(d.dates[i]?((i===0&&d.dates[i]===d.today&&d.dates.some(x=>x&&x>d.today))?'现在开始　':(d.dates[i]<d.today&&!d.done[i]?'计划已过 · ':'建议完成 ')+d.dates[i]+'　'):'')+b
   check.onchange=()=>{d.done[i]=check.checked;progress();modified();refreshOptions();progressChanged()}
   span.append(small);row.append(check,span);el('steps').append(row)
  })
