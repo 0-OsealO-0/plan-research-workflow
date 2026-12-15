@@ -9,6 +9,8 @@ function tab(name){
 }
 let comparison=null
 function resetTools(){
+ activeMode=-1;lastTurn=null;modeDrafts={};generation++
+ clearContext()
  el('sendState').textContent=''
  el('retry').hidden=true
  el('availability').textContent=''
@@ -168,10 +170,85 @@ on('record',async()=>{
  el('records').value+='\n# '+(r.demo?'合成练习':'实验')+' '+r.key+'\n'+lines.join('\n')
  modified();await save();tab('editing');el('standards').open=true
 })
+let activeMode=-1,lastTurn=null,modeDrafts={},generation=0
+function clearContext(){
+ el('shareProgress').checked=false
+ el('turns').replaceChildren()
+ el('continuity').hidden=true
+}
+function chosenTurns(){
+ return [...el('turns').querySelectorAll('input[data-turn]:checked')].map(input=>({
+  turn:input.dataset.turn,answer:input.closest('section').querySelector('.withAnswer').checked
+ }))
+}
+function updateScope(){
+ invalidate()
+ const chosen=chosenTurns()
+ const parts=chosen.map((row,i)=>'R'+(i+1)+(row.answer?' 问答':' 问题'))
+ if(el('shareProgress').checked)parts.push('当前进度')
+ el('scopeHint').textContent=parts.length?'本轮附加　'+parts.join(' · '):'本轮只发送你填写的问题和固定指令。'
+}
+function progressChanged(){
+ invalidate()
+ if(!doc||el('continuity').hidden)return
+ const done=doc.done.flatMap((v,i)=>v?[i+1]:[])
+ const next=doc.steps[doc.done.indexOf(false)]||['回顾本阶段','记录一个尚未解决的问题，选择下一阶段']
+ el('progressText').textContent='已完成 '+done.length+'/4'+(done.length?'（第 '+done.join('、')+' 步）':'')+' · '+next.join(' · ')
+ el('advice').textContent=next[0];el('standard').textContent='完成标准　'+next[1]
+}
+function showTurns(){
+ clearContext()
+ if(activeMode!==0)return
+ el('continuity').hidden=false
+ const turns=guide.turns
+ el('unresolved').textContent=turns.filter(t=>!t.resolved).length+' 个待解决'
+ const list=el('turns')
+ if(!turns.length)list.textContent='收到回复后，点「保存本轮并跟踪」即可在这里继续。'
+ for(const t of [...turns].reverse()){
+  const row=document.createElement('section'),select=document.createElement('input')
+  const answer=document.createElement('input'),more=document.createElement('details')
+  const summary=document.createElement('summary'),reply=document.createElement('pre')
+  const label=document.createElement('label'),include=document.createElement('label')
+  const toggle=document.createElement('button')
+  select.type=answer.type='checkbox';select.dataset.turn=t.turn
+  answer.className='withAnswer';answer.disabled=true
+  label.append(select,(t.resolved?'已解决':'待解决')+' · '+t.date+'　'+t.question)
+  select.onchange=()=>{
+   if(chosenTurns().length>3){select.checked=false;note('最多引用三轮')}
+   answer.disabled=!select.checked
+   if(!select.checked)answer.checked=false
+   updateScope()
+  }
+  answer.onchange=updateScope
+  summary.textContent='查看上一轮回答（待核实）'
+  reply.textContent=t.answer
+  more.append(summary,reply)
+  include.append(answer,'同时引用这条回答')
+  toggle.textContent=t.resolved?'重新打开':'标记已解决'
+  toggle.onclick=()=>guard(async()=>{
+   await save()
+   const r=await api('resolve',{id:doc.id,rev:doc.rev,turn:t.turn,resolved:!t.resolved})
+   doc.rev=r.rev;guide.turns=r.turns;showTurns()
+   note('状态已更新，引用已清空')
+  })
+  row.append(label,more,include,toggle);list.append(row)
+ }
+ progressChanged();updateScope()
+}
+el('shareProgress').onchange=updateScope
 function invalidate(){proposal=null;el('consent').hidden=true}
 function localAdvice(){
  invalidate()
  const mode=el('mode').selectedIndex
+ if(activeMode!==mode){
+  if(activeMode>=0)modeDrafts[activeMode]=el('question').value
+  activeMode=mode;generation++;lastTurn=null
+  el('question').value=modeDrafts[mode]||''
+  el('reply').textContent=el('sendState').textContent=''
+  el('retain').hidden=el('retry').hidden=true
+ }
+ el('retain').textContent=mode===0?'保存本轮并跟踪':'存为待核实建议'
+ showTurns()
  el('citation').hidden=mode!==2
  el('experimentContext').hidden=mode!==3
  if(mode===3){
@@ -181,7 +258,8 @@ function localAdvice(){
   return
  }
  el('advice').textContent=guide.action
- el('standard').textContent='完成标准　'+guide.standard
+ if(mode===0)progressChanged()
+ if(mode!==0)el('standard').textContent='完成标准　'+guide.standard
  el('offline').textContent=mode===2?guide.checks.join('　'):mode===1?guide.topics[0].join('　'):'先列出手头的材料和最不确定的一点，再写下一个能在十分钟内完成的动作。'
 }
 on('discuss',async()=>{
@@ -205,7 +283,8 @@ async function openMentor(){
  tab('mentor')
  guide=await tool('guide')
  el('advice').textContent=guide.action
- el('standard').textContent='完成标准　'+guide.standard
+ if(mode===0)progressChanged()
+ if(mode!==0)el('standard').textContent='完成标准　'+guide.standard
  await probe()
  el('saved').textContent=guide.notes.join('\n\n')||'还没有保存建议。'
  localAdvice()
@@ -214,10 +293,11 @@ el('mode').onchange=localAdvice
 for(const k of ['question','source','excerpt'])el(k).oninput=invalidate
 function query(){
  const mode=el('mode').selectedIndex
- return {...(mode===3?comparison:{}),mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
+ return {...(mode===0?{history:chosenTurns(),progress:el('shareProgress').checked}:{}),...(mode===3?comparison:{}),mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
 }
 async function prepare(){
  invalidate()
+ if(dirty)await save()
  await probe()
  proposal=await tool('prompt',query())
  el('spec').textContent=JSON.stringify(proposal.spec,null,2)
@@ -231,22 +311,24 @@ on('retry',prepare)
 el('dismiss').onclick=()=>{invalidate();el('sendState').textContent='已取消，未发送。'}
 el('send').onclick=async()=>{
  if(pending||!proposal||el('send').disabled)return
- const request={...query(),confirmed:proposal.spec,ticket:proposal.ticket},original=doc,trace=el('experimentContext').textContent
+ const request={...query(),confirmed:proposal.spec,ticket:proposal.ticket},original=doc,token=generation,trace=el('experimentContext').textContent
  invalidate();pending=true;el('prepare').disabled=true
  const previousHidden=el('retain').hidden
  el('retain').hidden=true
  const state=el('sendState'),start=Date.now()
- const tick=()=>{if(doc===original)state.textContent='等待 DSH 回复 · '+Math.floor((Date.now()-start)/1000)+' 秒。可继续写作，切换阶段或项目后不再显示本次回复。'}
+ const tick=()=>{if(doc===original&&token===generation)state.textContent='等待 DSH 回复 · '+Math.floor((Date.now()-start)/1000)+' 秒。可继续写作，切换阶段或项目后不再显示本次回复。'}
  tick()
  const timer=setInterval(tick,1000)
  try{
   const result=await tool('ask',request)
-  if(doc!==original)return
+  if(doc!==original||token!==generation)return
+  lastTurn={question:request.question,answer:result.answer,history:request.history||[]}
+  if(request.mode===0)showTurns()
   state.textContent='本次已收到 DSH 回复。请核对后再使用。'
   el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.mode===3?'\n实验记录 '+request.run+'\n'+trace:'')+(request.source?'\n出处　'+request.source:'')
   el('retain').hidden=false
  }catch(e){
-  if(doc!==original)return
+  if(doc!==original||token!==generation)return
   el('retain').hidden=previousHidden
   const reason=e instanceof TypeError?'与本地服务连接中断，无法确认本次请求结果。':e.message
   state.textContent=reason+' 未自动重试。'+(el('reply').textContent?'下方保留的是上一次回复。':'仍可使用离线指南。')
@@ -255,6 +337,16 @@ el('send').onclick=async()=>{
 }
 on('retain',async()=>{
  await save()
+ if(activeMode===0){
+  const r=await api('remember',{id:doc.id,rev:doc.rev,...lastTurn})
+  doc.rev=r.rev;guide.turns=r.turns
+  guide.notes.push(r.turns.at(-1).text)
+  el('saved').textContent=guide.notes.join('\n\n')
+  el('retain').hidden=true
+  if(el('question').value===lastTurn.question)el('question').value=''
+  showTurns();note('已保存本轮，默认待解决')
+  return
+ }
  const value=el('reply').textContent
  const r=await api('note',{id:doc.id,rev:doc.rev,note:value})
  doc.rev=r.rev;el('retain').hidden=true

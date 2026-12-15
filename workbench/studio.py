@@ -114,6 +114,12 @@ def action(root, cmd, payload):
     if cmd=="packet":
         return j.packet(data["stage"],payload["title"],payload["summary"],payload["contribution"],
                         payload["link"],payload["result"])
+    if cmd in ("remember","resolve"):
+        studio_tools.update_turn(data,dict(payload,cmd=cmd))
+        if version!=revision(path):
+            raise ValueError("项目已更新，请重新打开。")
+        lab.write(path,data)
+        return dict(rev=revision(path),turns=studio_tools.turns(data))
     if cmd=="note":
         data.setdefault("coach_notes",[]).append(dict(date=today.isoformat(),stage=data["stage"],
             mode="研究书房",text="【AI 建议 · 待核实】"+payload["note"][:64000]))
