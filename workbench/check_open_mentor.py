@@ -1,6 +1,8 @@
 """Run only with a temporary Windows profile folder, loopback stub and synthetic text."""
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import json
+import base64
+import hashlib
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -38,6 +40,19 @@ def blocked(call):
     raise AssertionError("expected rejection")
 
 
+def local_snapshot(root):
+    """The autosaved draft is intentional. Check for new copies, not its absence."""
+    files={}
+    needles=[KEY.encode(),KEY.encode("utf-16le"),base64.b64encode(KEY.encode()),
+             KEY[:8].encode(),KEY[-8:].encode(),b"Bearer sk-SYNTH"]
+    for path in root.rglob("*"):
+        if path.is_file():
+            raw=path.read_bytes()
+            assert not any(n in raw for n in needles),path.name
+            files[path.relative_to(root)]=hashlib.sha256(raw).digest()
+    return files
+
+
 def run(root,http,stub,shots):
     url=f"http://127.0.0.1:{stub.server_port}/v1/chat/completions"
     path=root/"key.bin"
@@ -50,7 +65,7 @@ def run(root,http,stub,shots):
     assert not path.exists()
     blocked(lambda:mentor_api.Settings(path).snapshot(token))
     settings.change(dict(profile,persist=True))
-    assert KEY.encode() not in path.read_bytes()
+    assert set(local_snapshot(root))=={Path("key.bin")}
     blocked(lambda:settings.snapshot(token))
     stored=mentor_api.Settings(path)
     active=stored.snapshot(stored.change(dict(op="load"))["handle"])
@@ -59,15 +74,16 @@ def run(root,http,stub,shots):
     blocked(lambda:settings.change(dict(op="load")))
     stored.change(dict(op="forget"))
     assert not path.exists()
+    before=local_snapshot(root)
     with patch.object(mentor_api.http.client.HTTPConnection,"request",side_effect=TimeoutError) as req:
         blocked(lambda:mentor_api.send(active,{}))
-        assert req.call_count==1
+        assert req.call_count==1 and local_snapshot(root)==before
     for code in (401,429,500,307,200):
         stub.code=code
         stub.echo=True
         n=len(stub.calls)
         blocked(lambda:mentor_api.send(active,{}))
-        assert len(stub.calls)==n+1
+        assert len(stub.calls)==n+1 and local_snapshot(root)==before
     stub.calls.clear()
     stub.echo=False
     with sync_playwright() as pw,patch.object(dsh_local,"ask",side_effect=AssertionError) as mock:
@@ -132,11 +148,34 @@ def run(root,http,stub,shots):
         page.click("#applyApi")
         page.wait_for_selector("#configStatus:has-text('临时')")
         assert not page.input_value("#secret")
+        baseline=local_snapshot(root)
+        assert baseline
         page.click("#testApi")
         page.wait_for_selector("#consent")
         assert json.loads(page.text_content("#spec"))["messages"][0]["content"]=="只回复 OK。"
         page.click("#dismiss")
-        assert not stub.calls
+        assert not stub.calls and local_snapshot(root)==baseline
+        for status in (401,429,500,"timeout"):
+            stub.code=status if isinstance(status,int) else 200
+            page.click("#prepare")
+            page.wait_for_selector("#consent")
+            before_count=len(stub.calls)
+            if status=="timeout":
+                with patch.object(mentor_api.http.client.HTTPConnection,"request",side_effect=TimeoutError) as req:
+                    page.click("#send")
+                    page.wait_for_selector("#retry")
+                    assert req.call_count==1 and len(stub.calls)==before_count
+            else:
+                page.click("#send")
+                page.wait_for_selector("#retry")
+                assert len(stub.calls)==before_count+1
+                assert "草稿不发送" not in str(stub.calls[-1])
+            assert local_snapshot(root)==baseline
+            assert page.evaluate("window.copied")==copy
+            assert KEY not in page.inner_text("body")
+        print("Cancel, 401, 429, 500, timeout: unchanged app files and mock clipboard")
+        stub.calls.clear()
+        stub.code=200
         page.click("#testApi")
         page.click("#send")
         page.wait_for_selector("#configStatus:has-text('有效格式')")
