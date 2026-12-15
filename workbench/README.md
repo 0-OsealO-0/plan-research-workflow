@@ -258,4 +258,4 @@ RC2 排除了含机器路径的 demo.ps1。旧版直接子项选择条件在合�
 
 首次使用路径继续使用原有山水首页、墨绿/暖白/朱砂配色与三步内的工作台；本轮只补充了首页“完全没有科研想法”的示例文案与自动起点识别，并改善预设计划的提醒、可解释性和移动端按钮布局。无 DSH、无 API Key 不影响创建、排期、离线练习、实验 CSV、手工导师交接和本地导出。
 
-开发环境在仓库根目录运行 `python -X utf8 workbench/check_schedule.py`（可选传截图目录）验证六文稿 × 六阶段 × 多期限跨度、跨年/闰年/已过期、已有数据与初稿、提醒不误报、旧项目只读重开和自定义进度；`python -X utf8 workbench/check_journey.py` 验证无想法起点识别；`python -X utf8 workbench/check_studio.py` 覆盖原有存储、导出等核心回归。完整离线回归、浏览器截图、便携版独立启动与资源白名单核对见协作记录 YJ-BETA-03 的 `evidence.md`。这些合成测试不等于真实学生可用性研究，也不能证明所有外部模型或手工输入都兼容。
+开发环境在仓库根目录运行 `python -X utf8 workbench/check_schedule.py`（可选传截图目录）验证六文稿 × 六阶段 × 多期限跨度、跨年/已过期、已有数据与初稿、提醒不误报、旧项目只读重开和自定义进度；`python -X utf8 workbench/check_journey.py` 验证无想法起点识别；`python -X utf8 workbench/check_studio.py` 覆盖原有存储、导出等核心回归。完整离线回归、浏览器截图、便携版独立启动与资源白名单核对见协作记录 YJ-BETA-03 的 `evidence.md`。这些合成测试不等于真实学生可用性研究，也不能证明所有外部模型或手工输入都兼容。
