@@ -1,44 +1,133 @@
-# plan-research-workflow
+<p align="center">
+  <img src="docs/studio/cover.svg" alt="研迹 Studio · 让每一次好奇，都有迹可循。" width="100%">
+</p>
 
-一个把「我要写论文 / 做研究 / 交课程报告」变成**可执行步骤**的 agent skill。
-它不替你写，它安排谁写、按什么顺序写、每一步的交付物和门禁是什么，然后一步步跑给你看。
+<p align="center">
+  <img src="https://img.shields.io/badge/version-Beta_0.1.1-f28b5b?style=flat-square&amp;labelColor=153d35" alt="Version: Beta 0.1.1">
+  <img src="https://img.shields.io/badge/platform-Windows%20x64-4b7f73?style=flat-square&amp;labelColor=153d35" alt="Platform: Windows x64">
+  <img src="https://img.shields.io/badge/data-local--first-2f7d6d?style=flat-square&amp;labelColor=153d35" alt="Data: local-first">
+  <img src="https://img.shields.io/badge/AI-optional-d9a441?style=flat-square&amp;labelColor=153d35" alt="AI: optional">
+  <img src="https://img.shields.io/badge/license-MIT-b08d57?style=flat-square&amp;labelColor=153d35" alt="License: MIT">
+</p>
+
+<h2 align="center">从一句模糊的想法，<br>到一次可核对的提交。</h2>
+
+<p align="center">
+  <strong>研迹 Studio</strong>，给第一次认真做研究的你一个本地优先的科研工作台。<br>
+  它不替你思考，也不代写结论；它陪你把一个问题，走成一条有证据的路径。
+</p>
+
+<p align="center">
+  <a href="#try"><strong>五分钟试一次 →</strong></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#workspace">看看工作台</a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#source">从源码开始</a>
+</p>
+
+---
+
+<a id="workspace"></a>
+
+## 工作台，一屏看懂
+
+<p align="center">
+  <img src="docs/studio/start.png" alt="研迹 Studio 首页：山水封面、研究问题输入框、三张五分钟示例卡与三个可探索的问题。" width="96%">
+  <br>
+  <sub><strong>研迹 Studio · 首页</strong>　有任务就写下要求；没有想法，也可以从一个具体问题开始。</sub>
+</p>
+
+### 01 · 先确认下一步，再开始
+
+输入一句任务，或从「第一次来？用示例试五分钟」出发：提出一个可测的问题、比较一次模拟实验、找出初稿里抄错的数字。先看到计划预览，确认后才会创建项目。
+
+### 02 · 把截止日期倒着排
+
+根据最终交付日与当前阶段，为选题、构思、阅读、实验、初稿与预演给出建议日期。你可以修改行动、期限和起点；普通保存或重开不会移动计划，已完成项也保留在原处。
+
+<p align="center">
+  <img src="docs/studio/schedule.png" alt="研迹 Studio 的计划预览：可编辑任务名称、截止日、起点和最终文稿，并展示倒排的阶段日期。" width="76%">
+  <br>
+  <sub><strong>先预览，再建项。</strong>　日期只是建议，不估算你的实际工作量。</sub>
+</p>
+
+### 03 · 让实验、正文与证据对上
+
+从本机合成数据或自己的表格开始实验，比较不同窗口的误差；写作时把关键结论句关联到对应实验与指标。需要时刷新复算，源数据改变会让旧证据标记失效。交稿前，再把结构、编号引用、数值和证据状态放到你眼前。
+
+### 04 · 导师可问，但由你决定发什么
+
+离线也能读今日任务、选题示例和文献自查问题。需要 AI 时，自己选手动复制、自定义兼容 API 或本机 DSH；每次发送前先看预览，确认后才连接。旧回答是否引用、问题是否已解决、建议是否采纳，都留给你决定。
+
+<details>
+<summary>查看「手动交接 / 自定义 API」真实界面</summary>
+<br>
+<p align="center">
+  <img src="docs/studio/manual.png" alt="手动导师界面：先预览要复制的指令与问题，再把 AI 回复标为待核实答案。" width="43%">
+  &nbsp;&nbsp;
+  <img src="docs/studio/api.png" alt="自定义 API 界面：由用户填写地址、模型与密钥，并核对发送预览。" width="43%">
+</p>
+</details>
+
+> [!NOTE]
+> **本地优先，体现在默认值里。** 无需注册即可开始；项目和备份保存在本机。研迹不会因为你打开页面就自动上传正文或调用模型。发送预览绑定当前内容，确认一次只发一次。明文项目、剪贴板历史与可选 API 密钥的边界，详见[工作台说明](workbench/README.md)。
+
+### Beta 0.1.1 的真实边界
+
+- 当前是面向 **Windows x64** 的邀请试用版。合成项目与离线回归通过，不等于已经完成真实学生验证或兼容所有外部模型。
+- 数值与文风检查来自有限规则，可能漏报或误报；它不判断论点是否成立、引用是否支持原句或统计是否显著。
+- Word 导出以正文为主，不继承原稿的全部图片、公式、批注和版式；请保留原件，并把 AI 建议当作待核实的参考。
+
+---
+
+<a id="try"></a>
+
+## 五分钟试一次
+
+<p>
+  <strong>不用注册，不用先配 AI，也不用交出自己的作业。</strong><br>
+  打开一份故意抄错数字的模拟报告，看看你能不能自己找出问题、改对、再验证。
+</p>
+
+1. **取得 Beta 0.1.1 安装包。** 当前通过邀请试用；请向邀请你的维护者或同学核对文件。源码公开，当前 Beta 安装包尚未上传到 GitHub Releases。
+2. **完整解压，双击 `YanjiStudio.exe`。** 浏览器会打开只监听本机的页面，无需安装 Python、DSH 或注册账号。
+3. **展开「第一次来？用示例试五分钟」。** 选「检查一份初稿」找出抄错的数字，改完再检查；也可以试试「从好奇心开始」或「读懂一张图」。
+
+所有示例都在本机创建独立的合成项目。练习结束后，欢迎告诉维护者：**你在哪一步最想关掉它？** 反馈完全自愿，请勿附私人正文、原始数据、账号、密钥或完整日志。
+
+<a id="source"></a>
+
+## 开发者，从源码开始
+
+```bash
+git clone https://github.com/0-OsealO-0/plan-research-workflow.git
+cd plan-research-workflow
+python workbench/studio.py
+```
+
+本地运行需要 Python；Word 读写需要 `python-docx`。分阶段的功能说明、隐私边界、离线验收与便携包构建方式见[研迹 · 本地科研工作台](workbench/README.md)与[15 分钟体验卡](workbench/trial.txt)。
+
+| 想找什么 | 入口 |
+|---|---|
+| 功能细节、版本记录、验收与已知限制 | [工作台说明](workbench/README.md) |
+| 与「先见」交换画像与成果的格式 | [交换约定](workbench/bridge.md) |
+| Agent Skill 的三段输入模板 | [QUICKSTART](QUICKSTART.md) |
+| 项目使用的 MIT 许可 | [LICENSE](LICENSE) |
+
+---
+
+<a id="skill"></a>
+
+## 另一半：可编排的 Agent Skill
+
+研迹 Studio 是把科研流程做成可用产品的尝试；仓库里还保留着它的另一半——给 AI agent 使用的 **plan-research-workflow**。它不直接替你写，而是安排该用哪些技能、按什么顺序写、每一步交付什么，以及用什么检查决定能否继续。
 
 A meta-skill that turns a paper or research request into an approved, executable
 plan: which installed skill does which step, what artifact each step must
 produce, and which machine check gates it.
 
----
-
-## 研究书房预览版    /    YanjiStudio.exe
-双击后在默认浏览器中打开，服务仅监听本机。和原版共用项目，请勿在两处同时改稿。关闭前确认页眉显示已保存。关闭页面后，服务在一小时无请求后退出。
-
-源码启动可运行 python workbench/studio.py。研究书房支持灵感选题、研究路线、分阶段笔记、交稿检查和 Word 文字导入导出。在「章节与引用」管理标题、编号书目，在「历史版本」保存和恢复正文。实验页支持合成信号和 UTF-8 CSV（4 MB、5 万行以内）的等间隔序列滑动平均，保留数据副本。随身导师默认离线，确认后可将预览内容交给 DSH，可能调用远程模型。先见画像和项目交接使用手动 JSON 文件。原桌面版仍提供完整实验和学习工具。
-
-## 研迹 V1.0 RC2 · 科研工作台
-
-首页可用 Ctrl + Enter 预览研究起点。选题、写作、导师与实验在同一个窗口切换。示例可编辑，确认后才建项。五组实验先展示误差比较，完整报告按需在浏览器打开。
-
-首页插画使用 OpenAI 图像工具生成，图标源文件见 [yanji.svg](workbench/yanji.svg)。
-
-新建文稿的原始任务放在要求栏。进入「写作工作台」，点击「交稿检查」在正文下方核对结构、编号引用、AI 建议痕迹和数值。旧稿保留原文。可逐行填写「平均耗时=12ms」，或追加本项目最近一次含运行后指标的完成记录。请确认记录对应当前实验，避免混用同名指标。
-
-检查只支持同名指标紧接数字的简单表达，按原单位比较。正文的 AI 提示来自关键词和本项目已保存的导师建议长句，可能漏报或误报。检查不核实原文真实性、因果关系或统计显著性，不会阻止导出。修改后需重新检查。
-
-在「研究路线」打开「随身导师」，可离线查看今日任务、选题示例和文献自查问题。使用 DSH 前请核对发送预览，确认后可能调用远程模型并消耗额度。不会自动附上项目正文或文件。文献模式只分析手动粘贴的摘录，不检索或验证出处。保存导师笔记会把当前建议及其中的摘录写入本地项目。
-
-首页输入「电子信息专业大一，两周后交三千字课程论文，还没选题」，或点击示例追加文字。离线规则会建议研究阶段，并尝试识别专业、交付时间、篇幅和已有材料。点击「确认起点」可修改这些信息。相对日期保留原话，以建项日估算；仅写“下周”按下周日处理，未注明年份的月日按当年处理。请在「调整期限」核对。旧项目需手动设日期。
-
-研究路线显示今天先做什么、每步完成标准和目标日期。勾选即本地保存，各阶段和各类文稿独立记录。重新设置期限从当天重排整个项目，不清除已完成项。按自然日估算，不提供定时提醒。
-
-从探索、构思、调研、实验、写作或成果整理中任选入口。支持分阶段保存草稿、导入先见画像和导出成果摘要。[交换接口说明](workbench/bridge.md)
-
-[15 分钟试用卡](workbench/trial.txt) · 离线可用，支持项目备份与副本恢复。
-
-第一次使用请在桌面端点击「一键体验五组实验」。五组实验可以直接比较滤波效果，进入证据路径查看来源，或在导师面板追问。
-
-科研导师支持按基础生成学习路线、核对对照和评价指标，并在人工审阅后填入实验窗宽。
-
-[研迹 · 离线工作台](workbench/README.md) 将实验快照、主张、图表位置和论文检查记录放在同一页。Windows 双击 `workbench/desktop.cmd` 导入 CSV / XLSX、对比多组实验、导出科研图表并发起 DSH 审查。单次运行降噪示例可用 `workbench/demo.cmd`。
+<details>
+<summary><strong>展开：安装、脚本、模板与完整 Agent Skill 指南</strong></summary>
 
 ## 一句话安装
 
@@ -248,3 +337,5 @@ MIT，见 [LICENSE](LICENSE)。
 ## 电子信息实验示例
 
 [滑动平均降噪实验](examples/denoise/README.md) 用 30 次配对仿真演示从实验复跑、旧稿阻断到主张和图表追溯的全过程。
+
+</details>
