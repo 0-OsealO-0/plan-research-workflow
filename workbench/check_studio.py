@@ -105,13 +105,32 @@ def check(root, url, shots):
         page.wait_for_selector("#records")
         assert "1 点RMSE=0V" in page.input_value("#records")
         with patch.object(dsh_local,"ask",return_value=dict(answer="据摘录“仅有两次观察”，证据有限。")) as mock:
-            page.click("#mentor")
+            page.click("#lab")
+            page.click("#discuss")
+            page.click("#prepare")
+            page.wait_for_selector("#consent")
+            spec=json.loads(page.inner_text("#spec"))
+            summary=spec["context"]["实验摘要"]
+            assert summary["指标"]=="RMSE" and len(summary["比较结果"])==2
+            assert summary["有效样本数"]==18 and summary["来源"]=="本地数据"
+            assert "测量" not in page.inner_text("#spec") and "19ms" not in page.inner_text("#spec")
+            assert not mock.called
+            page.fill("#question","哪组更好？")
+            assert not page.is_visible("#consent")
+            page.click("#prepare")
+            page.click("#send")
+            page.wait_for_selector("#retain")
+            assert mock.call_count==1
+            assert mock.call_args.args[0]["context"]["实验摘要"]==summary
+            assert "实验记录" in page.inner_text("#reply")
+            mock.reset_mock()
             page.select_option("#mode",index=2)
             page.fill("#question","能否外推？")
             page.fill("#source","模拟记录")
             page.fill("#excerpt","仅有两次观察")
             page.click("#prepare")
             page.wait_for_selector("#consent")
+            assert "实验摘要" not in page.inner_text("#spec")
             assert not mock.called and "19ms" not in page.inner_text("#spec")
             page.click("#dismiss")
             assert not mock.called

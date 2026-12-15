@@ -7,7 +7,9 @@ function tab(name){
   if(t!=='editing')el(t+'Pane').hidden=name!==t
  }
 }
+let comparison=null
 function resetTools(){
+ comparison=null;el('mode').options[3].disabled=true
  tab('editing')
  proposal=null
  csvText=''
@@ -158,9 +160,27 @@ function localAdvice(){
  invalidate()
  const mode=el('mode').selectedIndex
  el('citation').hidden=mode!==2
+ el('experimentContext').hidden=mode!==3
+ if(mode===3){
+  el('advice').textContent='解读这组实验'
+  el('standard').textContent='仅附上所选指标的汇总，不附原始数据、文件名或列名。请核对单位和问题。'
+  el('offline').textContent=comparison.metric==='RMSE'?'误差越小，越接近参考序列。换一段信号试试排序是否稳定。':'均值和标准差描述输出分布，不能单独判断重建质量。'
+  return
+ }
+ el('advice').textContent=guide.action
+ el('standard').textContent='完成标准　'+guide.standard
  el('offline').textContent=mode===2?guide.checks.join('　'):mode===1?guide.topics[0].join('　'):'先列出手头的材料和最不确定的一点，再写下一个能在十分钟内完成的动作。'
 }
-on('mentor',async()=>{
+on('discuss',async()=>{
+ const r=experiments[el('runs').selectedIndex]
+ comparison={run:r.key,metric:el('metric').value}
+ el('mode').options[3].disabled=false
+ el('mode').selectedIndex=3
+ el('experimentContext').textContent=r.time+' · '+(r.demo?'合成练习':'本地数据')+' · '+comparison.metric+'\n'+measurements().map(([n,v,u])=>n+'   '+v+' '+u).join('\n')
+ await openMentor()
+})
+on('mentor',openMentor)
+async function openMentor(){
  if(dirty)await save()
  tab('mentor')
  guide=await tool('guide')
@@ -168,12 +188,12 @@ on('mentor',async()=>{
  el('standard').textContent='完成标准　'+guide.standard
  el('saved').textContent=guide.notes.join('\n\n')||'还没有保存建议。'
  localAdvice()
-})
+}
 el('mode').onchange=localAdvice
 for(const k of ['question','source','excerpt'])el(k).oninput=invalidate
 function query(){
  const mode=el('mode').selectedIndex
- return {mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
+ return {...(mode===3?comparison:{}),mode,question:el('question').value,source:mode===2?el('source').value:'',excerpt:mode===2?el('excerpt').value:''}
 }
 on('prepare',async()=>{
  proposal=await tool('prompt',query())
@@ -183,13 +203,13 @@ on('prepare',async()=>{
 el('dismiss').onclick=invalidate
 el('send').onclick=async()=>{
  if(pending||!proposal)return
- const request={...query(),confirmed:proposal},original=doc
+ const request={...query(),confirmed:proposal},original=doc,trace=el('experimentContext').textContent
  invalidate();pending=true;el('prepare').disabled=true
  el('retain').hidden=true;el('reply').textContent='正在请教 DSH，可继续写作。切换项目或阶段将不再显示本次回答。'
  try{
   const result=await tool('ask',request)
   if(doc!==original)return
-  el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.source?'\n出处　'+request.source:'')
+  el('reply').textContent='待核实　'+request.question+'\n'+result.answer+'\n'+result.note+(request.mode===3?'\n实验记录 '+request.run+'\n'+trace:'')+(request.source?'\n出处　'+request.source:'')
   el('retain').hidden=false
  }catch(e){if(doc===original)el('reply').textContent='未获得回复。请检查 DSH 登录和模型配置，仍可使用离线指南。'}
  finally{pending=false;el('prepare').disabled=false}

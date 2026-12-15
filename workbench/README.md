@@ -106,3 +106,9 @@ python workbench/build.py --snapshot project/v2/snapshot.json --paper project/pa
 智能协作可下载任务 JSON，审阅后再交给 Codex 的 dsh-collaborator。下载动作不会调用模型。界面不执行任意项目脚本，也不保存模型凭据。
 
 可选浏览器验收需要 Playwright Python 包和 Edge。运行 `python workbench/check_ui.py study-next/workbench.html`，在隔离的临时浏览器配置中测试两个宽度。
+
+### Studio 实验与导师
+
+在「实验」选择一条滑动平均记录和一个指标，点击「带此指标请教导师」。可先离线阅读，发送前请核对摘要、单位与问题。摘要只包含数据类别、有效样本数、有无参考列、当前指标及各窗宽的数值和单位。切换到其他模式后不会附带实验摘要。
+
+在 Windows 运行 `python workbench/check_studio.py` 可用临时项目、无头 Edge 和模拟导师测试交接流程。合成 CSV 测试覆盖两组窗宽、18 个有效样本、预览失效、确认发送与切换模式后的字段隔离。

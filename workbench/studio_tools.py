@@ -70,6 +70,21 @@ def experiment(project,p):
         return run_summary(series.run(project,path,series.digest(raw),name,ref,unit,p["windows"],tour=p["demo"]))
 
 
+def experiment_context(project,key,metric):
+    path=next((r for r in lab.runs(project) if r.parent.name==key),None)
+    run=run_summary(path) if path else None
+    if not run or metric not in ("RMSE","输出均值","输出标准差"):
+        raise ValueError("请选择已完成的滑动平均实验和数值指标")
+    rows=[]
+    for group,metrics in zip(run["groups"],run["metrics"],strict=True):
+        if set(group)!={"window"} or metric not in metrics:
+            raise ValueError("仅支持滑动平均实验")
+        item=metrics[metric]
+        rows.append(dict(窗宽=group["window"],数值=item["value"],单位=item["unit"]))
+    return dict(来源="合成练习" if run["demo"] else "本地数据",有效样本数=run["samples"],
+                有参考列=bool(run["reference"]),指标=metric,比较结果=rows)
+
+
 def execute(project,cmd,p):
     data=journey.route(project)
     if cmd=="versions":
@@ -95,7 +110,12 @@ def execute(project,cmd,p):
         action,standard=coach.current(data)
         return dict(action=action,standard=standard,checks=coach.CHECKS,topics=coach.TOPICS,notes=[n["text"] for n in data.get("coach_notes",[])])
     if cmd in ("prompt","ask"):
-        spec=coach.task(data,coach.MODES[p["mode"]],p["question"],p["source"],p["excerpt"])
+        mode=p["mode"]
+        spec=coach.task(data,coach.MODES[0 if mode==3 else mode],p["question"],p["source"],p["excerpt"])
+        if mode==3:
+            spec["context"]["实验摘要"]=experiment_context(project,p["run"],p["metric"])
+            spec["task"]=("只根据摘要解读滑动平均实验，解释指标、参数差异和局限，并提出下一个对照。"
+                          "标准差较小不等于更准确，不推断显著性或因果，不把合成练习当实测。")
         if cmd=="prompt":
             return spec
         if p.get("confirmed")!=spec:

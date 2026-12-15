@@ -40,10 +40,10 @@
 <select id="dataset" aria-label="数据来源"><option value="demo">合成信号 · 练习用</option><option value="csv">自己的 CSV</option></select>
 <div id="upload" hidden><input type="file" id="csv" accept=".csv"><p id="rows"></p><div class="row"><label>观测列 <select id="column"></select></label><label>参考列 <select id="reference"></select></label><label>单位 <input id="unit" size="6" maxlength="16"></label></div></div>
 <div class="row"><label>窗宽 <input id="windows" value="1,3,5,7,11" size="15"></label><button id="run" class="main">运行比较</button></div>
-<select id="runs" aria-label="历史实验"></select><div id="results" hidden><p id="origin" class="sub"></p><select id="metric" aria-label="指标"></select><div id="chart"></div><p id="interpret"></p><button id="record">加入实验记录</button></div></div>
+<select id="runs" aria-label="历史实验"></select><div id="results" hidden><p id="origin" class="sub"></p><select id="metric" aria-label="指标"></select><div id="chart"></div><p id="interpret"></p><button id="record">加入实验记录</button> <button id="discuss">带此指标请教导师</button></div></div>
 <div id="mentorPane" class="pane" hidden><h3 id="advice"></h3><p id="standard"></p>
-<select id="mode" aria-label="导师模式"><option>今天怎么做</option><option>帮我选题</option><option>核对文献</option></select><p id="offline"></p>
-<textarea id="question" rows="2" placeholder="填写要向导师请教的问题"></textarea>
+<select id="mode" aria-label="导师模式"><option>今天怎么做</option><option>帮我选题</option><option>核对文献</option><option disabled>解读实验</option></select><p id="offline"></p>
+<pre id="experimentContext" hidden></pre><textarea id="question" rows="2" placeholder="填写要向导师请教的问题"></textarea>
 <div id="citation" hidden><input id="source" placeholder="出处和页码"><textarea id="excerpt" rows="3" placeholder="原文摘录"></textarea></div>
 <button id="prepare">预览发送内容</button><div id="consent" hidden><p>DSH 可能调用远程模型并产生费用。请核对以下内容，移除私密资料。</p><pre id="spec"></pre><button id="send" class="main">确认发送给 DSH</button><button id="dismiss">取消</button></div>
 <pre id="reply"></pre><button id="retain" hidden>存为待核实建议</button><details><summary>已保存的导师笔记</summary><pre id="saved"></pre></details></div>
