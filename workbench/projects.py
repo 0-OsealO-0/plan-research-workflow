@@ -1,10 +1,14 @@
 """Local project storage and explicit, bounded workbench actions."""
+import os
 import json
 import csv
 import math
 import statistics
 import subprocess
 import sys
+import threading
+import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -14,16 +18,114 @@ from build import HERE, bundle, read
 ROOT = Path.home() / "Documents" / "ResearchLab" / "projects"
 DEFAULT = dict(title="滑动平均的降噪代价", question="平均窗越长，重建波形就越准确吗？",
                hypothesis="保留 80 Hz 分量时，5 点窗比 11 点窗的重建误差更低。")
+_GUARDS = {}
+_GUARDS_LOCK = threading.Lock()
+_DEPTH = threading.local()
 
 
 def stamp():
     return datetime.now().strftime("%Y%m%d-%H%M%S%f") + "-" + uuid4().hex[:8]
 
 
+def _is_link(path):
+    """True for symlinks and Windows directory junctions, never followed for deletion."""
+    path = Path(path)
+    return path.is_symlink() or bool(getattr(os.path, "isjunction", lambda _: False)(path))
+
+
+def _try_os_lock(handle):
+    if os.name == "nt":
+        import msvcrt
+        try:
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            return True
+        except OSError:
+            return False
+    import fcntl
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except BlockingIOError:
+        return False
+
+
+def _unlock_os(handle):
+    if os.name == "nt":
+        import msvcrt
+        handle.seek(0)
+        msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def project_lock(root, timeout=8.0):
+    """Serialize every cooperating Studio process for one library root.
+
+    The lock lives outside project folders so cleanup never invalidates it.
+    It is re-entrant only within the same thread.
+    Direct external edits to JSON files do not acquire this lock; guarded Studio
+    commits re-check the on-disk revision immediately before replacing a file.
+    """
+    root = Path(root).resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    control = root / ".yanji-studio.lock"
+    key = str(control).casefold()
+    with _GUARDS_LOCK:
+        guard = _GUARDS.setdefault(key, threading.RLock())
+    with guard:
+        depths = getattr(_DEPTH, "values", None)
+        if depths is None:
+            depths = _DEPTH.values = {}
+        if depths.get(key):
+            depths[key] += 1
+            try:
+                yield
+            finally:
+                depths[key] -= 1
+            return
+        if _is_link(control):
+            raise ValueError("项目目录中存在可疑链接，已停止写入以保护项目外文件。")
+        try:
+            handle = open(control, "a+b")
+        except OSError as exc:
+            raise ValueError("无法取得项目写入锁，未作任何修改。请检查书房目录是否可写。") from exc
+        try:
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() == 0:
+                handle.write(b"\0")
+                handle.flush()
+            deadline = time.monotonic() + timeout
+            while not _try_os_lock(handle):
+                if time.monotonic() >= deadline:
+                    raise ValueError("另一个窗口正在保存这个项目，请稍候重试；本次没有改动文件。")
+                time.sleep(0.025)
+            depths[key] = 1
+            try:
+                yield
+            finally:
+                depths.pop(key, None)
+                _unlock_os(handle)
+        finally:
+            handle.close()
+
+
 def write(path, data):
     temp = path.with_suffix(".tmp-" + uuid4().hex)
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    temp.replace(path)
+    try:
+        with open(temp, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(json.dumps(data, ensure_ascii=False, indent=2))
+            stream.flush()
+            os.fsync(stream.fileno())
+        temp.replace(path)
+    finally:
+        if temp.exists():
+            try:
+                temp.unlink()
+            except OSError:
+                pass
 
 
 def save(root, fields, project=None):

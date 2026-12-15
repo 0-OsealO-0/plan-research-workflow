@@ -734,7 +734,7 @@ async function guideSave(step){
    guideConfirm=false;guideEditing=null;delete guideDrafts[sid];guideError='';guideConflict=false
    guideBusy=false;render(result);note('已保存到本机');focusGuide()
   }catch(e){
-   guideBusy=false;guideConflict=/另一窗口已更新/.test(e.message)
+   guideBusy=false;guideConflict=/另一窗口已更新|保存冲突/.test(e.message)
    guideError=guideConflict?'未保存：另一个窗口先写入了进度。你的文字仍在这里，没有被覆盖。可以载入最新进度，再保存这段文字。':'未保存：'+e.message.replace(/^"|"$/g,'')+' 你的输入仍在这里，可复制留底后重试。'
    fail(guideError);if(guide&&guideStep()?.id===sid){updateGuideDraftUi(guideStep());if(guideConflict)requestAnimationFrame(()=>el('guideRetry').focus())}
   }

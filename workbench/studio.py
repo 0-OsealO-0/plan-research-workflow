@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import tempfile
 import time
-from datetime import date
+from datetime import date, datetime
 import webbrowser
 from threading import Lock
 
@@ -47,18 +47,48 @@ def roadmap(marks,message,data=None,today=None):
     return result
 
 
-def view(project, data):
+def view(project, data, rev=None):
     today=date.today()
     steps, dates, done = planner.plan(data,today)
     kind = data["kind"]
     return dict(id=project.name, title=lab.read(project/"project.json")["title"],
-                rev=revision(project/"journey.json"), stage=data["stage"], kind=kind,
+                rev=revision(project/"journey.json") if rev is None else rev, stage=data["stage"], kind=kind,
                 request=data.get("request",""), end=data["schedule"]["end"],
                 roadmap=roadmap(*planner.milestones(data,today),data=data,today=today),today=today.isoformat(),steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
                 records=data.get("evidence",{}).get(kind,""),
                 firstAction=planner.first_action(data,today,steps=steps,done=done),
                 guide=guided.view(data,today))
+
+
+def read_snapshot(path):
+    """Read text, parsed data and revision from the very same committed bytes."""
+    raw=path.read_bytes()
+    return json.loads(raw), hashlib.sha256(raw).hexdigest()
+
+
+def commit_snapshot(project, data, expected):
+    """Persist against the observed base revision and read back the committed bytes.
+
+    Studio.action holds the cooperative cross-process lock across its
+    read/check/mutate/replace sequence, so cooperating windows cannot interleave.
+    The pre-write comparison is optimistic concurrency, not a filesystem CAS:
+    a separate writer that ignores the lock can still replace journey.json
+    between this check and lab.write.  The post-write comparison below detects
+    unreadable or unexpectedly different bytes returned from disk; it cannot
+    prove that a non-cooperating writer did not arrive in that gap.
+    """
+    path=project/"journey.json"
+    if expected!=revision(path):
+        raise ValueError("保存冲突：另一窗口已更新这个项目，本次没有写入。当前输入仍保留着，请先复制留底，再重新打开项目继续。")
+    try:
+        lab.write(path,data)
+        committed,rev=read_snapshot(path)
+    except (OSError,ValueError,TypeError) as exc:
+        raise ValueError("未能确认保存结果。当前输入仍保留着，请重新打开项目核对后再决定是否重试。") from exc
+    if committed!=data:
+        raise ValueError("保存内容与写入结果不一致，未确认成功。当前输入仍保留着，请重新打开项目核对。")
+    return committed,rev
 
 
 def replay_csv(source,meta):
@@ -147,6 +177,14 @@ def ledger(project,data,payload):
 
 
 def action(root, cmd, payload):
+    # One shared root lock covers Studio saves and project management in every
+    # cooperating process. Without it, two service processes could both pass the
+    # revision check before either one replaced journey.json.
+    with lab.project_lock(root):
+        return locked_action(root, cmd, payload)
+
+
+def locked_action(root, cmd, payload):
     today=date.today()
     if cmd=="roadmap":
         end=date.fromisoformat(payload["end"]) if payload.get("end") else None
@@ -201,7 +239,8 @@ def action(root, cmd, payload):
         data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile=profile,materials=[],pages=pages,
                   schedule=dict(start=today.isoformat(),end=end,progress={}))
         lab.write(project/"journey.json",data)
-        return view(project,data)
+        committed,rev=read_snapshot(project/"journey.json")
+        return view(project,committed,rev)
     project=projects(root)[payload["id"]]
     path=project/"journey.json"
     version=revision(path)
@@ -217,37 +256,43 @@ def action(root, cmd, payload):
         if version!=payload["rev"]:
             # Retrying the exact save that already won the race is harmless:
             # never append the same block twice and never pretend another edit won.
-            if cmd=="guideSave" and guided.same(data,payload.get("step"),payload.get("text","")):
-                result=view(project,data)
+            current,current_rev=read_snapshot(path) if path.exists() else (data,version)
+            if cmd=="guideSave" and guided.same(current,payload.get("step"),payload.get("text","")):
+                result=view(project,current,current_rev)
                 result["guideReceipt"]=dict(kind="save",changed=False,alreadySaved=True)
                 return result
-            raise ValueError("另一窗口已更新这个项目。这段输入还在这里，没有保存；请先复制，再重新打开项目继续。")
+            raise ValueError("保存冲突：另一窗口已更新这个项目。这段输入还在这里，没有保存；请先复制，再重新打开项目继续。")
         if cmd=="guideSave":
             outcome=guided.save(data,payload.get("step"),payload.get("text",""),today)
         elif cmd=="guideSkip":
             outcome=guided.skip(data,payload.get("step"),today)
         else:
             outcome=guided.advance(data,payload.get("target"),today)
-        if outcome.get("changed",True) and version==revision(path):
-            lab.write(path,data)
-        result=view(project,data)
+        changed=bool(outcome.get("changed",True))
+        if changed:
+            committed,saved_rev=commit_snapshot(project,data,version)
+        else:
+            # Confirm that "no change" is also the actual committed snapshot.
+            committed,saved_rev=read_snapshot(path) if path.exists() else (data,version)
+        result=view(project,committed,saved_rev)
         result["guideReceipt"]=dict(outcome,kind=cmd,changed=bool(outcome.get("changed",True)))
         return result
     if version!=payload["rev"]:
-        raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")
+        raise ValueError("保存冲突：另一窗口已修改这个项目，未覆盖。当前输入仍保留着，请先复制，再重新打开。")
     if cmd=="ledger":
         result=ledger(project,data,payload)
         if version!=revision(path):
             raise ValueError("项目已变化，请重新打开")
         if payload.get("op","list")!="list":
-            lab.write(path,data)
-        return dict(result,rev=revision(path))
+            _,saved_rev=commit_snapshot(project,data,version)
+            return dict(result,rev=saved_rev)
+        return dict(result,rev=version)
     if cmd=="milestone":
         planner.customize(data,today,payload["index"],payload["values"])
         if version!=revision(path):
             raise ValueError("项目已更新，请重新打开后再调整")
-        lab.write(path,data)
-        return view(project,data)
+        committed,saved_rev=commit_snapshot(project,data,version)
+        return view(project,committed,saved_rev)
     if cmd=="packet":
         return j.packet(data["stage"],payload["title"],payload["summary"],payload["contribution"],
                         payload["link"],payload["result"])
@@ -255,13 +300,13 @@ def action(root, cmd, payload):
         studio_tools.update_turn(data,dict(payload,cmd=cmd))
         if version!=revision(path):
             raise ValueError("项目已更新，请重新打开。")
-        lab.write(path,data)
-        return dict(rev=revision(path),turns=studio_tools.turns(data))
+        committed,saved_rev=commit_snapshot(project,data,version)
+        return dict(rev=saved_rev,turns=studio_tools.turns(committed))
     if cmd=="note":
         data.setdefault("coach_notes",[]).append(dict(date=today.isoformat(),stage=data["stage"],
             mode="研究书房",text="【AI 建议 · 待核实】"+payload["note"][:64000]))
-        lab.write(path,data)
-        return dict(rev=revision(path))
+        committed,saved_rev=commit_snapshot(project,data,version)
+        return dict(rev=saved_rev)
     if cmd!="save":
         raise ValueError("操作不可用")
     _,_,done=planner.plan(data,today)
@@ -284,8 +329,8 @@ def action(root, cmd, payload):
         folder.mkdir(exist_ok=True)
         lab.write(folder/(lab.stamp()+".json"),lab.read(path))
     data.update(stage=stage,kind=kind)
-    lab.write(path,data)
-    return view(project,data)
+    committed,saved_rev=commit_snapshot(project,data,version)
+    return view(project,committed,saved_rev)
 
 
 class Confirmations:
