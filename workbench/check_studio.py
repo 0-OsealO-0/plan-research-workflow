@@ -25,6 +25,21 @@ def check(root, url, shots):
         page.goto(url)
         page.wait_for_selector("#examples button")
         shot("home")
+        assert not page.is_visible("#recent")
+        page.set_viewport_size(dict(width=360,height=760))
+        shot("phone")
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        page.click("#start")
+        page.wait_for_selector("#topics button:focus")
+        page.keyboard.press("Enter")
+        page.wait_for_selector("#raw:focus")
+        page.click("#start")
+        page.wait_for_selector("#title:focus")
+        assert page.input_value("#stage")=="explore"
+        page.click("#change")
+        page.wait_for_selector("#raw:focus")
+        page.fill("#raw","")
+        page.set_viewport_size(dict(width=1280,height=820))
         page.set_input_files("#profileFile",dict(name="profile.json",mimeType="application/json",
             buffer=json.dumps({"profile":{"major":"电子信息","school":"不选学校","extra":"忽略"}}).encode()))
         page.click("#applyProfile")
@@ -38,6 +53,7 @@ def check(root, url, shots):
         assert "课程论文" in page.input_value("#raw")
         page.keyboard.press("Control+Enter")
         page.fill("#title","语音降噪与音色保留")
+        shot("plan")
         page.click("#create")
         page.wait_for_selector("#steps label")
         assert page.locator("#phase").input_value()=="write"
@@ -239,19 +255,28 @@ def three_paths(folder,url,shots=None):
             page=browser.new_page(viewport=dict(width=900,height=780))
             page.set_default_timeout(7000)
             page.goto(url)
-            page.fill("#raw",request)
+            if name=="新手":
+                page.fill("#raw",request)
+            else:
+                page.get_by_text("已有数据" if name=="数据" else "已有初稿",exact=True).click()
             page.click("#start")
             page.fill("#title",name)
             page.click("#create")
             page.wait_for_selector("#steps label")
             assert page.input_value("#phase")==phase
             if name=="新手":
+                page.click("#goFirst")
+                page.wait_for_selector("#draft:focus")
                 assert page.input_value("#deadline")
                 body="## 选题\n教室位置会影响网络延迟吗？\n## 方法\n同一设备在两个座位交替测量。"
             elif name=="数据":
+                assert "核对已有数据" in page.inner_text("#steps")
+                if shots:
+                    page.screenshot(path=str(shots/"studio-start.png"),animations="disabled")
                 page.fill("#draft","保留实验笔记")
-                page.click("#lab")
-                page.select_option("#dataset","csv")
+                page.click("#goFirst")
+                page.wait_for_selector("#upload")
+                assert page.input_value("#dataset")=="csv"
                 page.set_input_files("#csv",dict(name="数列.csv",mimeType="text/csv",
                     buffer=("输入,基线\n"+"1,1\n2,2\n"*12).encode()))
                 page.wait_for_selector("#rows:has-text('24')")
@@ -276,7 +301,9 @@ def three_paths(folder,url,shots=None):
                 original=folder/"original.docx"
                 manuscript_io.export(original,"## 方法\n原始文本")
                 before=original.read_bytes()
-                page.set_input_files("#file",original)
+                with page.expect_file_chooser() as chooser:
+                    page.click("#goFirst")
+                chooser.value.set_files(original)
                 page.click("#replace")
                 page.wait_for_selector("#importer",state="hidden")
                 assert "原始文本" in page.input_value("#draft")
@@ -309,6 +336,7 @@ def three_paths(folder,url,shots=None):
             page.locator("#projects button").filter(has_text=name).first.click()
             page.wait_for_selector("#draft")
             assert page.input_value("#draft")==body
+            assert not page.is_visible("#welcome")
             if name=="数据":
                 page.click("#ledger summary")
                 page.click("#audit")

@@ -26,22 +26,76 @@
 #exportAnyway{border:1px solid #647983}
 #compareBox{border-top:1px solid #ccd8dc;padding-top:12px}
 #delta{font-variant-numeric:tabular-nums}
+/* Studio palette and intake */
+:root{--ink:#153f40;--paper:#f8f8f4;--line:#d9e2dc;--rust:#a74c2d}
+body{background:var(--paper);color:#183739}
+header{background:#fffefa;color:var(--ink)}
+header small{letter-spacing:.06em}
+.main,.pane .main{background:var(--ink);border-radius:10px;padding:12px 20px}
+.main:hover,.pane .main:hover{background:#246059}
+button:focus-visible{outline:3px solid #bf6543;outline-offset:2px}
+.hero{padding:34px 4% 72px;background-position:center 46%;position:relative}
+.hero h1{font-size:clamp(24px,3vw,38px);margin:10px 0 6px;letter-spacing:.03em}
+.hero p{margin:0}
+b.tag{color:var(--rust);font:600 12px "Microsoft YaHei UI",sans-serif;letter-spacing:.12em}
+.compose{margin-top:-48px;padding:22px 26px 14px;box-shadow:0 12px 30px #173c3610}
+.compose:focus-within{border-color:#55837c}
+#raw{min-height:64px;resize:vertical}
+#examples{align-items:center;margin:8px 0 16px}
+#examples:before{content:"填入示例";color:#546863;font-size:13px;margin-right:6px}
+.chips button{font-size:14px;border-radius:20px;padding:6px 14px;color:var(--ink);background:#f4f7f4;border-color:var(--line)}
+.chips button:hover,.list button:hover{background:#e5eee8}
+.footer{border-top:1px solid var(--line);padding-top:12px}
+#shelf{margin:0 4%}
+#shelf h2{font-size:18px;margin:10px 0 16px}
+#shelf:not(.grid) #topics{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;max-height:none}
+#shelf:not(.grid) #topics button{border:1px solid var(--line);border-radius:14px;padding:18px;background:white;line-height:1.6}
+#shelf:not(.grid) #topics button:hover{background:#edf3ef;border-color:#8ba99b}
+#topics small{margin-top:8px;color:#526969}
+#topics button:focus-visible{outline-offset:-3px}
+#firstPreview,#welcome{padding:16px 20px;background:#e5eee7;border-radius:12px;color:var(--ink);margin:18px 0 0}
+#firstPreview{border-left:3px solid #498677}
+#firstTip{overflow-wrap:anywhere}
+#workspace .tabs .selected{color:var(--ink);border-color:var(--rust)}
+progress{accent-color:var(--ink)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:no-preference){
+ button{transition:background-color .15s,border-color .15s}
+ #welcome:not([hidden]),#confirm:not([hidden]){animation:arrive .18s ease-out}
+ @keyframes arrive{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(max-width:780px){
+ .hero{padding:18px 14px 46px;background-position:22% center}
+ .hero h1{font-size:21px;text-shadow:0 1px 6px white}
+ .compose{padding:14px;margin:-32px 6px 14px}
+ #shelf{margin:0 6px}
+ #shelf:not(.grid) #topics{grid-template-columns:1fr;gap:8px}
+ #shelf h2{font-size:16px}
+ #examples{gap:6px}
+ .chips button{padding:6px 10px}
+ .main{padding:10px 12px}
+ #welcome{padding:12px}
+}
 </style>
-<header><img src="/mark.png" alt=""><strong>研迹</strong><small>YANJI　/　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
+<header><svg aria-hidden="true" width="40" height="40" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#143f40"/><circle cx="14" cy="12" r="3.3" fill="#ffa878"/><path d="M6 26 15 18 21 23 30 12 35 19M9 31 15 26 21 31 30 20 34 26" fill="none" stroke="#fff8e6" stroke-width="2.2" stroke-linejoin="round"/></svg><strong>研迹</strong><small>YANJI　 /　研究书房</small><span class="spacer"></span><small id="state" role="status"></small><button id="back" hidden>← 返回首页</button></header>
 <div id="error" hidden role="alert"></div>
 <main>
 <section id="home">
-<div class="hero"><b class="tag">YANJI　 /　 STUDIO</b><h1>从一个问题开始。</h1><p>写下感兴趣的现象，或把老师的要求贴在这里。</p></div>
-<div class="compose"><textarea id="raw" rows="3" maxlength="2000" aria-label="任务描述" placeholder="例如，我想知道耳机降噪时，音乐里的细节会不会也消失？"></textarea><div class="row"><button id="profile">从先见导入</button><input id="profileFile" type="file" accept=".json" hidden><small class="wide" id="profileHint">仅在本机处理</small><span class="spacer"></span><small class="wide">Ctrl + Enter</small><button class="main" id="start">帮我规划　→</button></div></div>
+<div class="hero"><b class="tag">01　 /　选择起点</b><h1>这次，想研究什么？</h1><p>写下一个想法，或贴上老师的要求。下一步可以修改计划。</p></div>
+<div class="compose">
+<textarea id="raw" rows="2" maxlength="2000" aria-label="任务描述" placeholder="例如，我想比较不同座位的网络延迟，下周要交一份课程报告。"></textarea>
+<div class="chips" id="examples" aria-label="填入示例"></div>
+<div class="row footer"><button id="profile">从先见导入</button><input id="profileFile" type="file" accept=".json" hidden><small class="wide" id="profileHint">仅在本机处理</small><span class="spacer"></span><small class="wide">Ctrl + Enter</small><button class="main" id="start">预览计划　→</button></div></div>
 <div class="box" id="profilePane" hidden><h3>选取先见画像字段</h3>
 <p class="sub">只将勾选项用于本次选题推荐，确认建项时才会保存。不会发送到模型。</p>
 <div id="profileFields"></div><div class="row"><button id="applyProfile" class="main">使用所选字段</button><button id="dropProfile">清除画像</button></div></div>
-<div class="grid"><div><h2>从示例开始</h2><div class="chips" id="examples"></div><h2>接着上次的研究</h2><div id="projects" class="list"></div></div>
-<div><div class="row"><h2>灵感手册</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
-<section id="confirm" hidden><h1>确认你的研究起点</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
+<div id="shelf"><div id="recent"><h2>继续上次的研究</h2><div id="projects" class="list"></div></div>
+<div id="ideas"><div class="row"><h2>没想法？挑一个问题试试</h2><span class="spacer"></span><button id="more">换一组 ↻</button></div><div class="list" id="topics"></div></div></div></section>
+<section id="confirm" hidden><b class="tag">02　 /　预览计划</b><h1>先确认第一步</h1><p class="sub">下面的建议可以修改。确认后才会创建项目。</p><div class="box form" style="margin-top:22px"><label>任务原文<textarea id="require" rows="3" readonly></textarea></label>
 <div class="grid"><label>项目名称<input id="title" maxlength="80" placeholder="留空时取任务开头"></label><label>目标日期<input type="date" id="due"></label><label>从哪里开始<select id="stage"></select></label><label>文稿类型<select id="kind"></select></label></div>
-<p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
+<p id="firstPreview"></p><p id="stageNote" class="sub"></p><div class="row"><button id="change">修改原文</button><span class="spacer"></span><button class="main" id="create">创建项目　→</button></div></div></section>
 <section id="workspace" hidden><div class="row"><h1 id="worktitle"></h1><span class="spacer"></span><button id="bridge">导出给先见</button><button id="save" class="main">保存进度</button></div>
+<div id="welcome" class="row" hidden><div><b>第一步</b><div id="firstTip"></div></div><span class="spacer"></span><button class="main" id="goFirst"></button><button id="dismissTip">稍后再做</button></div>
 <div class="box" id="bridgePane" hidden><h3>准备先见交接文件</h3>
 <p class="sub">只导出下方信息和当前阶段。正文、实验数据和导师笔记不会自动包含。下载后自行决定是否分享。</p>
 <div class="grid"><label>标题 <input id="publicTitle" maxlength="80"></label><select id="packetType" aria-label="交接类型"><option>进行中的项目</option><option>已有成果</option></select></div>
@@ -162,16 +216,30 @@ async function home(){
  for(const [k,v] of Object.entries(config.stages))for(const id of ['stage','phase'])el(id).add(new Option(v,k))
  for(const k of config.kinds)for(const id of ['kind','format'])el(id).add(new Option(k,k))
  for(const [ts,id,title] of config.recent)item('projects',title,'上次更新　'+new Date(ts*1000).toLocaleString('zh-CN'),async()=>render(await api('open',{id})))
- if(!config.recent.length)el('projects').textContent='创建项目后，这里会显示你的研究记录。'
- for(const [k,v] of [['课程论文','两周后交一篇电子信息课程论文，不少于3000字，还没选题。'],['整理文献','我想读文献，对比不同研究的方法与结论。'],['已有数据','实验数据出来了，我想先分析结果。'],['准备答辩','下周五答辩，帮我梳理讲稿。']])item('examples',k,'',()=>fill(v))
+ el('recent').hidden=!config.recent.length
+ el('shelf').classList.toggle('grid',!!config.recent.length)
+ for(const [k,v] of [['课程论文','两周后交一篇电子信息课程论文，不少于3000字，还没选题。'],['已有数据','已有实验数据，先分析按时间排序的 CSV'],['已有初稿','我有课程报告初稿，帮我修改'],['整理文献','我想读文献，对比不同研究的方法与结论。'],['准备答辩','下周五答辩，帮我梳理讲稿。']])item('examples',k,'',()=>fill(v))
  topics()
 }
 on('more',topics);on('change',home);on('back',home)
-el('stage').onchange=()=>el('kind').disabled=el('stage').value!=='write'
+let hasSeries=false
+function firstMove(stage,raw){
+ if(stage==='experiment'&&!hasSeries)return ['先写下想改变的条件和要观察的结果。','记录实验设想','text']
+ if(stage==='experiment')return ['先核对观测列和单位。移动平均适合按时间或顺序排列的数据。','准备导入数据','csv']
+ if(stage==='write'&&/初稿|文稿|已有.*论文|Word/i.test(raw))return ['导入 Word 后先预览，确认后才会替换正文。','选择 Word 文稿','word']
+ if(stage==='write')return ['先在正文里写一句话，说清你想回答的问题。','写第一句','text']
+ if(stage==='explore')return ['先记下一个你能观察到的现象，再想想要改变哪个条件。','记下观察','text']
+ return ['先写下手头已有的材料，以及你最想弄清的一件事。','开始记录','text']
+}
+el('stage').onchange=()=>{
+ el('kind').disabled=el('stage').value!=='write'
+ el('firstPreview').textContent='建好项目后　'+firstMove(el('stage').value,el('require').value)[0]
+}
 on('start',async()=>{
  const raw=el('raw').value.trim()
- if(!raw){el('topics').scrollIntoView({behavior:'smooth'});note('可以先选一个问题');return}
+ if(!raw){requestAnimationFrame(()=>el('topics').querySelector('button')?.focus());note('可以先选一个问题');return}
  const p=await api('suggest',{raw})
+ hasSeries=p.hasSeries
  el('require').value=raw;el('stage').value=chosenTopic===raw?'explore':p.stage
  el('kind').value=p.kind;el('stage').onchange();el('due').value=p.end;el('title').value=raw.slice(0,30)
  el('stageNote').textContent=Object.values(p.brief).filter(Boolean).join('　·　')
@@ -180,6 +248,20 @@ on('start',async()=>{
 on('create',async()=>{
  const result=await api('create',{profile:selection,raw:el('require').value,title:el('title').value,stage:el('stage').value,kind:el('kind').value,end:el('due').value})
  el('raw').value='';chosenTopic=null;clearProfile();render(result)
+ const [tip,label,action]=firstMove(result.stage,el('require').value)
+ el('firstTip').textContent=tip
+ el('goFirst').textContent=label
+ el('welcome').hidden=false
+ el('goFirst').onclick=()=>{
+  el('welcome').hidden=true
+  if(action==='word')el('load').click()
+  else if(action==='csv'){
+   el('dataset').value='csv';el('dataset').onchange()
+   el('lab').click()
+   el('upload').scrollIntoView({block:'center'})
+  }else el('writerJump').click()
+ }
+ el('dismissTip').onclick=()=>el('welcome').hidden=true
 })
 function progress(){
  const n=doc.done.filter(Boolean).length
@@ -187,6 +269,7 @@ function progress(){
  el('today').textContent=n===4?'本阶段已完成':doc.steps[doc.done.indexOf(false)][0]
 }
 function render(d){
+ el('welcome').hidden=true
  resetTools()
  el('ledger').hidden=d.stage!=='write';el('ledger').open=false;clearLedger()
  clearPacket()

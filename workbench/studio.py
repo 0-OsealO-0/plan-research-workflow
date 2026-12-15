@@ -151,11 +151,12 @@ def action(root, cmd, payload):
                     kinds=list(j.KINDS),topics=[t._asdict() for t in inspiration.TOPICS])
     if cmd in ("suggest","create"):
         raw=payload["raw"].strip()
+        has_series=any(word in raw.lower() for word in ("csv","已有实验数据","已有数据","实验数据出来","已采集"))
         if not 0<len(raw)<=2000:
             raise ValueError("请用 1 到 2000 字描述任务")
         brief=j.intake(raw)
         if cmd=="suggest":
-            return dict(stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
+            return dict(hasSeries=has_series,stage=j.suggest(raw),kind=j.kind(raw),end=planner.create(brief,today)["end"],brief=brief)
     if cmd in ("create","save"):
         stage,kind=payload["stage"],payload["kind"]
         if stage not in j.STAGES or kind not in j.KINDS:
@@ -177,6 +178,14 @@ def action(root, cmd, payload):
                 pages[stage]=inspiration.seed(t)
         data=dict(stage=stage,kind=kind,request=raw,brief=brief,profile=profile,materials=[],pages=pages,
                   schedule=dict(start=today.isoformat(),end=end,progress={}))
+        if stage=="experiment" and has_series:
+            for index,step in enumerate([
+                ("核对已有数据","选择 CSV，确认每行的含义、观测列和单位"),
+                ("选择比较方法","确认数据顺序有意义，再设置移动平均窗口和可选参考列"),
+                ("比较实验结果","切换比较基准，记录指标差值和有效样本数"),
+                ("把证据带入报告","将指标加入实验记录，写下结论并关联原句"),
+            ]):
+                planner.customize(data,today,index,list(step))
         lab.write(project/"journey.json",data)
         return view(project,data)
     project=projects(root)[payload["id"]]
