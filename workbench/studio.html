@@ -83,6 +83,12 @@
 <div class="row bar"><button id="load">导入 Word</button><input hidden type="file" id="file" accept=".docx"><button id="diagnose">交稿检查</button><button id="download">导出 Word</button></div>
 <div hidden id="importer"><p id="preview"></p><div class="row"><button id="replace">备份并替换</button><button id="cancel">取消</button></div></div>
 <details id="standards"><summary>课程要求与实验记录</summary><textarea id="brief" rows="3" placeholder="至少 1000 字，必须包含方法、结果"></textarea><textarea id="records" rows="2" placeholder="每行一条，例如平均耗时=12ms"></textarea></details>
+<details id="ledger" style="overflow-wrap:anywhere"><summary>结论与证据 · 核对实验报告</summary>
+<p class="sub">选中正文中的一句结论，再选择支持它的实验。这里只核对本地文件版本和原句，结论是否成立由你判断。</p>
+<button id="audit">刷新证据</button>
+<div id="sources" hidden><select id="sourceChoice" aria-label="实验与指标" style="width:100%"></select><p id="measure"></p>
+<button id="linkClaim">关联选中的原句</button></div>
+<p id="auditState" role="status"></p><div id="claims"></div></details>
 <div id="report" hidden></div><hr style="border:0;border-top:1px solid #eee;margin:18px 0">
 <textarea id="draft" aria-keyshortcuts="Control+s Alt+j" aria-label="研究正文" placeholder="用 ## 写章节标题，在下面记录你的思考。"></textarea></article></div></section></main>
 <script>
@@ -175,6 +181,7 @@ function progress(){
 }
 function render(d){
  resetTools()
+ el('ledger').hidden=d.stage!=='write';el('ledger').open=false;clearLedger()
  clearPacket()
  el('standards').open=false;el('notes').parentElement.open=false
  doc=d;dirty=false;clearTimeout(timer);page('workspace');note('已保存到本机')
@@ -229,6 +236,7 @@ on('applyStep',()=>changeStep([el('taskName').value,el('criterion').value]))
 on('defaultStep',()=>changeStep(null))
 let serial=0,queue=Promise.resolve()
 function modified(){
+ clearLedger()
  updateOutline()
  dirty=true;serial++;words();el('report').hidden=true;note('待保存')
  clearTimeout(timer);timer=setTimeout(()=>save().catch(e=>{fail(e.message);note('未保存')}),1100)

@@ -1,5 +1,7 @@
 """Yanji Studio. Serve only the local UI and explicit research actions."""
+import csv
 import hashlib
+import series
 import secrets
 import dsh_local
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -42,6 +44,91 @@ def view(project, data):
                 steps=steps, dates=[str(d) if d else "" for d in dates], done=done,
                 text=j.page(data)["text"], brief=data.get("briefs",{}).get(kind,data.get("request","")),
                 records=data.get("evidence",{}).get(kind,""))
+
+
+def replay_csv(source,meta):
+    raw,names,rows=series.load(source)
+    if series.digest(raw)!=meta["sha256"]:
+        return False
+    name,reference=meta["column"],meta["reference"]
+    values=series.column(rows,names.index(name),name)
+    ref=series.column(rows,names.index(reference),reference) if reference else None
+    groups=series.params(meta["parameters"],False,len(rows))
+    if groups!=meta["groups"]:
+        return False
+    metrics,indices,_=series.moving(values,ref,groups,meta["unit"])
+    return metrics==meta["metrics"] and len(indices)==meta["samples"]
+
+
+def ledger(project,data,payload):
+    """Snapshot built-in series only. Never run a script or read outside the run."""
+    if data["stage"]!="write":
+        raise ValueError("请在报告中核对证据")
+    choices={}
+    for path in lab.runs(project):
+        try:
+            folder=path.parent
+            if folder.resolve().parent!=project.resolve()/"runs":
+                continue
+            raw=path.read_bytes()
+            meta=json.loads(raw)
+            if meta.get("template")!="series" or meta.get("state")!="完成" or "script_sha256" in meta:
+                continue
+            source=folder/("source"+Path(meta["source"]).suffix.lower())
+            if source.suffix!=".csv" or not replay_csv(source,meta):
+                continue
+            normalized=folder/"data.csv"
+            if not normalized.is_file():
+                continue
+            fingerprint=hashlib.sha256(raw).hexdigest()+revision(normalized)
+            for metric in meta["metrics"][0]:
+                rows=[f'{g["window"]} 点 {metric}={m[metric]["value"]}{m[metric]["unit"]}'
+                      for g,m in zip(meta["groups"],meta["metrics"],strict=True)]
+                label="合成练习" if meta.get("tour") else meta["column"]
+                key=folder.name+"/"+metric
+                choices[key]=dict(key=key,version=fingerprint,
+                    detail=f'{label} · {folder.name} · 移动平均（已复算，{meta["samples"]} 个有效样本） · '+ "，".join(rows)+
+                           " · 数据 SHA-256 "+meta["sha256"])
+        except (OSError,ValueError,TypeError,KeyError,IndexError,AttributeError,csv.Error,ArithmeticError):
+            continue
+    entries=data.get("claims",{}).get(data["kind"],[])
+    text=j.page(data)["text"]
+    op=payload.get("op","list")
+    if op=="link":
+        quote=payload["quote"].strip()
+        choice=choices.get(payload["key"])
+        if not choice or choice["version"]!=payload["version"]:
+            raise ValueError("实验文件已变化，请刷新台账")
+        if not quote or len(quote)>500 or text.count(quote)!=1:
+            raise ValueError("请在正文中选中一处唯一的结论，最多 500 字")
+        if any(e["quote"]==quote and e["version"]==choice["version"] and e["key"]==choice["key"] for e in entries):
+            raise ValueError("已关联这条证据")
+        entries.append(dict(choice,quote=quote,checked=""))
+    elif op in ("verify","remove"):
+        idx=payload["index"]
+        if type(idx)!=int or not 0<=idx<len(entries):
+            raise ValueError("请刷新台账")
+        item=entries[idx]
+        if op=="remove":
+            entries.pop(idx)
+        else:
+            if choices.get(item["key"],{}).get("version")!=item["version"] or text.count(item["quote"])!=1:
+                raise ValueError("正文或实验已变化，请重新关联")
+            item["checked"]=time.strftime("%Y-%m-%d %H:%M")
+    elif op!="list":
+        raise ValueError("未知操作")
+    if op!="list":
+        data.setdefault("claims",{})[data["kind"]]=entries
+    rows=[]
+    for item in entries:
+        if choices.get(item["key"],{}).get("version")!=item["version"]:
+            status="证据失效 · 文件缺失、变化或复算不符"
+        elif text.count(item["quote"])!=1:
+            status="待核查 · 原句已改动或重复"
+        else:
+            status="本人已核对" if item["checked"] else "待核查"
+        rows.append(dict(item,status=status))
+    return dict(entries=rows,choices=list(choices.values()))
 
 
 def action(root, cmd, payload):
@@ -105,6 +192,13 @@ def action(root, cmd, payload):
         return result
     if version!=payload["rev"]:
         raise ValueError("另一窗口已修改这个项目，未覆盖。请先复制当前草稿，再重新打开。")
+    if cmd=="ledger":
+        result=ledger(project,data,payload)
+        if version!=revision(path):
+            raise ValueError("项目已变化，请重新打开")
+        if payload.get("op","list")!="list":
+            lab.write(path,data)
+        return dict(result,rev=revision(path))
     if cmd=="milestone":
         planner.customize(data,today,payload["index"],payload["values"])
         if version!=revision(path):

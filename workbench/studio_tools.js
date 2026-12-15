@@ -418,3 +418,50 @@ on('getPacket',()=>{
  a.href=URL.createObjectURL(new Blob([el('packetView').textContent],{type:'application/json'}))
  a.download='研迹-先见.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 })
+
+function clearLedger(){
+ el('claims').replaceChildren()
+ el('sourceChoice').replaceChildren()
+ el('measure').textContent=''
+ el('sources').hidden=true
+ el('auditState').textContent='点击「刷新证据」核对当前正文和本机实验文件。'
+}
+async function auditClaims(params={}){
+ if(dirty)await save()
+ const result=await api('ledger',{id:doc.id,rev:doc.rev,...params})
+ doc.rev=result.rev
+ clearLedger()
+ const select=el('sourceChoice')
+ for(const c of result.choices)select.add(new Option(c.key.split('/').reverse().join(' · '),c.key))
+ if(select.length){
+  el('sources').hidden=false
+  select.onchange=()=>{el('measure').textContent=result.choices[select.selectedIndex].detail}
+  select.onchange()
+  on('linkClaim',()=>{
+   const d=el('draft'),choice=result.choices[select.selectedIndex]
+   return auditClaims({op:'link',quote:d.value.slice(d.selectionStart,d.selectionEnd),key:choice.key,version:choice.version})
+  })
+ }
+ el('auditState').textContent='本次检查 · '+result.entries.length+' 条关联'+(select.length?'':'。没有通过复算的 CSV 移动平均实验，请先完成实验或检查本地文件。')
+ result.entries.forEach((item,index)=>{
+  const row=document.createElement('article')
+  const title=document.createElement('strong'),quote=document.createElement('p'),source=document.createElement('small')
+  title.textContent=item.status+(item.checked?' · 上次核对 '+item.checked:'')
+  quote.textContent=item.quote
+  source.textContent=item.detail
+  row.append(title,quote,source,document.createElement('br'))
+  function action(label,op){
+   const button=document.createElement('button')
+   button.textContent=label
+   button.onclick=()=>guard(async()=>{
+    if(op==='remove'&&!confirm('解除这条关联？正文和实验文件将保留。'))return
+    await auditClaims({op,index})
+   })
+   row.append(button)
+  }
+  if(item.status==='待核查')action('我已核对原句与数据','verify')
+  action('解除关联','remove')
+  el('claims').append(row)
+ })
+}
+on('audit',()=>auditClaims())

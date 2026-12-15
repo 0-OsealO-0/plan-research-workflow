@@ -274,6 +274,21 @@ def three_paths(folder,url):
                 assert "原始文本" in page.input_value("#draft")
                 body="## 方法\n修订文本"
             page.fill("#draft",body)
+            if name=="数据":
+                page.click("#ledger summary")
+                page.click("#audit")
+                page.wait_for_selector("#sourceChoice")
+                page.select_option("#sourceChoice",label=next(t for t in page.locator("#sourceChoice option").all_text_contents() if t.startswith("RMSE")))
+                assert "1 点 RMSE=0" in page.inner_text("#measure")
+                page.locator("#draft").evaluate("e=>e.setSelectionRange(5,e.value.length)")
+                page.click("#linkClaim")
+                page.wait_for_selector("#claims:has-text('待核查')")
+                page.locator("#claims button").first.click()
+                page.wait_for_selector("#claims:has-text('本人已核对')")
+                page.fill("#draft",body.replace("0V","9V"))
+                page.click("#audit")
+                page.wait_for_selector("#claims:has-text('原句已改动')")
+                page.fill("#draft",body)
             page.click("#diagnose")
             page.wait_for_selector("#report")
             assert "不一致" not in page.inner_text("#report")
@@ -281,6 +296,29 @@ def three_paths(folder,url):
             page.locator("#projects button").filter(has_text=name).first.click()
             page.wait_for_selector("#draft")
             assert page.input_value("#draft")==body
+            if name=="数据":
+                page.click("#ledger summary")
+                page.click("#audit")
+                page.wait_for_selector("#claims:has-text('本人已核对')")
+                key=page.input_value("#sourceChoice").split("/")[0]
+                sample=next(folder.glob("*/runs/"+key+"/data.csv"))
+                import json
+                run=sample.parent/"run.json"
+                original_run=run.read_bytes()
+                altered=json.loads(original_run)
+                altered["metrics"][0]["RMSE"]["value"]=9
+                run.write_text(json.dumps(altered),encoding="utf8")
+                page.click("#audit")
+                page.wait_for_selector("#claims:has-text('证据失效')")
+                assert page.locator("#sourceChoice option").count()==0
+                run.write_bytes(original_run)
+                page.click("#audit")
+                page.wait_for_selector("#claims:has-text('本人已核对')")
+                sample.write_bytes(b"changed")
+                page.click("#audit")
+                page.wait_for_selector("#claims:has-text('证据失效')")
+                assert page.locator("#claims button").count()==1
+                assert page.input_value("#draft")==body
             with page.expect_download() as download:
                 page.click("#download")
             dest=folder/(name+".docx")
